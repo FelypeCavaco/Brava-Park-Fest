@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom'
 import { Check, Plus, Trash2, UserRound, Baby, ShieldCheck } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import { friendlyDbError } from '../lib/format'
-import { mascaraCpf, mascaraTelefone } from '../lib/recreacao'
+import { mascaraCpf } from '../lib/recreacao'
+import { CampoTelefone } from '../components/recreacao/CampoTelefone'
 
 // Autocadastro: o responsável preenche os próprios dados pelo QR da casa.
 // O envio não cria a família: a recepção confere e aprova. Esta página só
@@ -88,7 +89,7 @@ export function RecreacaoCadastro() {
         <Secao icone={UserRound} titulo="Seus dados">
           <Campo rotulo="Nome completo"><input className="campo" required autoComplete="name" maxLength={120} value={resp.responsavel} onChange={(e) => setResp({ ...resp, responsavel: e.target.value })} /></Campo>
           <Campo rotulo={casa.cpfObrig === false ? 'CPF (se tiver)' : 'CPF'}><input className="campo" required={casa.cpfObrig !== false} inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={resp.cpf} onChange={(e) => setResp({ ...resp, cpf: mascaraCpf(e.target.value) })} /></Campo>
-          <Campo rotulo="WhatsApp com DDD"><input className="campo" required inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" value={resp.telefone} onChange={(e) => setResp({ ...resp, telefone: mascaraTelefone(e.target.value) })} /></Campo>
+          <div className="text-xs font-medium text-muted">WhatsApp (com DDD)<span className="block mt-1 text-ink"><CampoTelefone required valor={resp.telefone} onChange={(telefone) => setResp({ ...resp, telefone })} /></span></div>
           <Campo rotulo="E-mail (opcional)"><input className="campo" type="email" autoComplete="email" maxLength={120} value={resp.email} onChange={(e) => setResp({ ...resp, email: e.target.value })} /></Campo>
         </Secao>
 

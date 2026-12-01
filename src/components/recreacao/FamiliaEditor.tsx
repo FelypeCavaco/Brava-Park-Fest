@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FotoBotao } from './FotoCamera'
+import { CampoTelefone } from './CampoTelefone'
+import { telefoneCompleto } from '../../lib/paises'
 import { UserRound, Baby, ShieldCheck, ScrollText, Plus, Trash2, Camera, AlertTriangle, X, Check, Save, Undo2, GitMerge, ChevronDown } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
 import { useAuth } from '../../lib/AuthContext'
@@ -72,7 +74,7 @@ export function FamiliaEditor({ familiaId, funcoes, regras, termo, onSalvo, onFe
       if (error || !data) { setErro(error ? friendlyDbError(error.message) : 'Família não encontrada.'); setCarregando(false); return }
       const f = data as FamiliaRec
       setOriginal(f)
-      setResp({ responsavel: f.responsavel, cpf: mascaraCpf(f.cpf), telefone: mascaraTelefone(f.telefone), email: f.email ?? '', observacoes: f.observacoes ?? '' })
+      setResp({ responsavel: f.responsavel, cpf: mascaraCpf(f.cpf), telefone: f.telefone ?? '', email: f.email ?? '', observacoes: f.observacoes ?? '' })
       setImagem(f.imagem_autorizada); setTermoOk(!!f.termo_aceito_em)
       const cs = f.criancas.map((c) => ({ ...c, cuidados: c.cuidados ?? '', chave: c.id! }))
       setCriancas(cs.length ? cs : [vazia()])
@@ -88,14 +90,14 @@ export function FamiliaEditor({ familiaId, funcoes, regras, termo, onSalvo, onFe
   }, [familiaId])
 
   // ---------- aviso de duplicado (enquanto digita) ----------
-  const chaveBusca = JSON.stringify([soDigitos(resp.cpf), soDigitos(resp.telefone), resp.responsavel.trim(), criancas.filter((c) => c.ativo).map((c) => [c.nome.trim(), c.nascimento])])
+  const chaveBusca = JSON.stringify([soDigitos(resp.cpf), resp.telefone, resp.responsavel.trim(), criancas.filter((c) => c.ativo).map((c) => [c.nome.trim(), c.nascimento])])
   useEffect(() => {
     if (carregando) return
-    const cpf = soDigitos(resp.cpf), tel = soDigitos(resp.telefone)
-    if (cpf.length < 11 && tel.length < 10 && resp.responsavel.trim().length < 5 && !criancas.some((c) => c.nascimento && c.nome.trim().length > 2)) { setParecidas([]); return }
+    const cpf = soDigitos(resp.cpf), tel = telefoneCompleto(resp.telefone) ? resp.telefone : ''
+    if (cpf.length < 11 && !tel && resp.responsavel.trim().length < 5 && !criancas.some((c) => c.nascimento && c.nome.trim().length > 2)) { setParecidas([]); return }
     const t = setTimeout(async () => {
       const { data } = await supabase.rpc('rec_familia_parecidas', {
-        p_ignorar: familiaId, p_cpf: cpf.length === 11 ? cpf : null, p_telefone: tel.length >= 10 ? tel : null, p_responsavel: resp.responsavel,
+        p_ignorar: familiaId, p_cpf: cpf.length === 11 ? cpf : null, p_telefone: tel || null, p_responsavel: resp.responsavel,
         p_criancas: criancas.filter((c) => c.ativo && c.nascimento).map((c) => ({ nome: c.nome, nascimento: c.nascimento })),
       })
       setParecidas((data ?? []) as Parecida[])
@@ -145,7 +147,7 @@ export function FamiliaEditor({ familiaId, funcoes, regras, termo, onSalvo, onFe
     const { data, error } = await supabase.rpc('rec_familia_salvar', {
       p_id: familiaId,
       p_dados: {
-        responsavel: resp.responsavel, cpf: cpfDig || null, telefone: soDigitos(resp.telefone), email: resp.email || null,
+        responsavel: resp.responsavel, cpf: cpfDig || null, telefone: resp.telefone, email: resp.email || null,
         imagem_autorizada: imagem, termo_aceito: termoOk, observacoes: resp.observacoes,
         criancas: criancas.filter((c) => c.id || (c.ativo && (c.nome.trim() || c.nascimento))).map(({ id, nome, nascimento, cuidados, ativo }) => ({ id, nome, nascimento, cuidados, ativo })),
         autorizados: autorizados.filter((a) => a.id || a.nome.trim()).map(({ id, nome, documento, parentesco, ativo }) => ({ id, nome, documento, parentesco, ativo })),
@@ -230,7 +232,7 @@ export function FamiliaEditor({ familiaId, funcoes, regras, termo, onSalvo, onFe
             <Campo label={funcoes.cpfObrig === true ? 'CPF' : 'CPF (opcional)'} erro={cpfErrado ? 'CPF incompleto ou inválido' : undefined}>
               <input className="campo" inputMode="numeric" value={resp.cpf} onChange={(e) => setResp({ ...resp, cpf: mascaraCpf(e.target.value) })} placeholder="000.000.000-00" />
             </Campo>
-            <Campo label="WhatsApp"><input className="campo" inputMode="tel" value={resp.telefone} onChange={(e) => setResp({ ...resp, telefone: mascaraTelefone(e.target.value) })} placeholder="(00) 00000-0000" /></Campo>
+            <Campo label="WhatsApp"><CampoTelefone valor={resp.telefone} onChange={(telefone) => setResp({ ...resp, telefone })} /></Campo>
             <Campo label="E-mail (opcional)"><input className="campo" inputMode="email" value={resp.email} onChange={(e) => setResp({ ...resp, email: e.target.value })} /></Campo>
           </div>
         </Secao>

@@ -1,3 +1,4 @@
+import { ddiDe } from './paises'
 import { supabase } from './supabaseClient'
 
 // Recreação (migração 100): formatos dos planos de cobrança, modelos prontos e
@@ -194,6 +195,11 @@ export function mascaraCpf(s: string | null | undefined) {
   return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4')
 }
 export function mascaraTelefone(s: string | null | undefined) {
+  // de outro país: mostra o código separado do número
+  if ((s ?? '').startsWith('+')) {
+    const ddi = ddiDe(s), n = soDigitos(s)
+    return ddi && ddi !== '55' ? `+${ddi} ${n.slice(ddi.length)}` : `+${n}`
+  }
   const d = soDigitos(s).slice(0, 11)
   if (d.length <= 2) return d.length ? `(${d}` : ''
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`
@@ -266,7 +272,8 @@ export const horaMin = (d: Date | number | string) => new Date(d).toLocaleTimeSt
 // Link do WhatsApp com a mensagem pronta
 export function linkWhatsApp(telefone: string | null | undefined, texto: string) {
   let d = soDigitos(telefone)
-  if (d.length === 10 || d.length === 11) d = '55' + d
+  // número guardado com "+" já traz o código do país
+  if (!(telefone ?? '').startsWith('+') && (d.length === 10 || d.length === 11)) d = '55' + d
   return `https://wa.me/${d}?text=${encodeURIComponent(texto)}`
 }
 

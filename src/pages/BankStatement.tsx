@@ -8,7 +8,8 @@ import { useUnit } from '../lib/UnitContext'
 import { supabase } from '../lib/supabaseClient'
 import { brl, friendlyDbError } from '../lib/format'
 import { ACEITOS, PdfComSenha, lerExtrato, type ExtratoArquivo } from '../lib/extratoArquivo'
-import { ExtratoConferencia, CategoriaCampo, categoriaFinal, useCategoriasDespesa } from '../components/ExtratoConferencia'
+import { ExtratoConferencia } from '../components/ExtratoConferencia'
+import { CamposDespesa, CamposReceita, despesaVazia, receitaVazia, problemaDespesa, payloadDespesa, payloadReceita } from '../components/extrato/CamposLancamento'
 
 // Extrato do banco: a pessoa envia o arquivo OFX e o sistema lança sozinho
 // o que reconhece (migração 081). Aqui ficam o que precisa de decisão
@@ -403,7 +404,7 @@ function ClassificarEntrada({ l, busy, onResolver, onFechar }: {
   const [modo, setModo] = useState<'festa' | 'receita' | 'ignorar'>('festa')
   const [festas, setFestas] = useState<{ id: string; label: string }[]>([])
   const [festa, setFesta] = useState(l.suggestions[0]?.reservation_id ?? '')
-  const [descricao, setDescricao] = useState('')
+  const [rec, setRec] = useState(receitaVazia())
   const [lembrar, setLembrar] = useState(true)
 
   useEffect(() => {
@@ -446,9 +447,9 @@ function ClassificarEntrada({ l, busy, onResolver, onFechar }: {
       )}
       {modo === 'receita' && (
         <>
-          <input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Descrição (ex.: rendimento, aluguel do espaço)" className={campo} />
+          <CamposReceita d={rec} onChange={(p) => setRec((r) => ({ ...r, ...p }))} descricaoBanco={l.description} />
           <Lembrar value={lembrar} onChange={setLembrar} />
-          <Botoes busy={busy} ok onOk={() => onResolver(l, 'receita', { description: descricao, lembrar })} onFechar={onFechar} texto="Lançar como receita" />
+          <Botoes busy={busy} ok onOk={() => onResolver(l, 'receita', { ...payloadReceita(rec), lembrar })} onFechar={onFechar} texto="Lançar como receita" />
         </>
       )}
       {modo === 'ignorar' && (
@@ -468,11 +469,7 @@ function ClassificarSaida({ l, busy, onResolver, onFechar }: {
   const [modo, setModo] = useState<'despesa' | 'conta' | 'ignorar'>(l.suggestions.length ? 'conta' : 'despesa')
   const [contas, setContas] = useState<{ id: string; label: string }[]>([])
   const [conta, setConta] = useState(l.suggestions[0]?.expense_id ?? '')
-  const [categoria, setCategoria] = useState('')
-  const [novaCategoria, setNovaCategoria] = useState('')
-  const categorias = useCategoriasDespesa()
-  const [fornecedor, setFornecedor] = useState('')
-  const [descricao, setDescricao] = useState('')
+  const [desp, setDesp] = useState(() => despesaVazia(l.posted_date))
   const [lembrar, setLembrar] = useState(true)
 
   useEffect(() => {
@@ -492,13 +489,10 @@ function ClassificarSaida({ l, busy, onResolver, onFechar }: {
       </div>
       {modo === 'despesa' && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <CategoriaCampo categorias={categorias} valor={categoria} nova={novaCategoria} onValor={setCategoria} onNova={setNovaCategoria} />
-            <input value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} placeholder="Fornecedor (opcional)" className={campo} />
-          </div>
-          <input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Descrição (opcional)" className={campo} />
+          <CamposDespesa d={desp} onChange={(p) => setDesp((d) => ({ ...d, ...p }))} valor={Math.abs(l.amount)} dataMov={l.posted_date} descricaoBanco={l.description} />
           <Lembrar value={lembrar} onChange={setLembrar} />
-          <Botoes busy={busy} ok={!!categoriaFinal(categoria, novaCategoria)} onOk={() => onResolver(l, 'despesa', { category: categoriaFinal(categoria, novaCategoria), supplier: fornecedor, description: descricao, lembrar })} onFechar={onFechar} texto="Lançar despesa paga" />
+          {problemaDespesa(desp) && <p className="text-xs text-amber">{problemaDespesa(desp)}</p>}
+          <Botoes busy={busy} ok={!problemaDespesa(desp)} onOk={() => onResolver(l, 'despesa', { ...payloadDespesa(desp), lembrar })} onFechar={onFechar} texto={desp.fixa ? 'Lançar e virar conta fixa' : 'Lançar despesa paga'} />
         </>
       )}
       {modo === 'conta' && (

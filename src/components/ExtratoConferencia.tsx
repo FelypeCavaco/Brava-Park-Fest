@@ -5,7 +5,7 @@ import { Card } from './ui/Card'
 import { Button } from './ui/Button'
 import { supabase } from '../lib/supabaseClient'
 import { brl, friendlyDbError, parseDecimal } from '../lib/format'
-import { EXPENSE_CATEGORIES } from '../types'
+import { CamposDespesa, CamposReceita, despesaVazia, receitaVazia, problemaDespesa, payloadDespesa, payloadReceita, resumoDespesa, resumoReceita, type DadosDespesa, type DadosReceita } from './extrato/CamposLancamento'
 import type { ExtratoArquivo } from '../lib/extratoArquivo'
 
 // Conferência do extrato antes de lançar: o sistema simula o envio
@@ -33,56 +33,28 @@ interface Item {
   acao: Acao
   reservationId: string
   expenseId: string
-  categoria: string
-  novaCategoria: string
-  fornecedor: string
-  descReceita: string
+  desp: DadosDespesa
+  rec: DadosReceita
   lembrar: boolean
   paymentIds: string[]
   incomeIds: string[]
   valorVenda: string
 }
 
-const NOVA = '__nova__'
 const dia = (iso: string) => format(parseISO(iso), 'dd/MM/yyyy')
 const campo = 'h-10 rounded-lg border border-line bg-surface px-3 text-sm w-full'
 
-// Categorias de despesa: as padrão + as que a empresa já usou (no
-// Financeiro, "Outros" com nome próprio) + as das regras do extrato.
-export function useCategoriasDespesa() {
-  const [usadas, setUsadas] = useState<string[]>([])
-  useEffect(() => {
-    Promise.all([
-      supabase.from('expenses').select('category').order('created_at', { ascending: false }).limit(2000),
-      supabase.from('bank_rules').select('category').not('category', 'is', null),
-    ]).then(([a, b]) => {
-      const todas = [...(a.data ?? []), ...(b.data ?? [])].map((r: { category: string | null }) => (r.category ?? '').trim()).filter(Boolean)
-      setUsadas([...new Set(todas)])
-    })
-  }, [])
-  return useMemo(() => {
-    const extras = usadas.filter((c) => !(EXPENSE_CATEGORIES as readonly string[]).includes(c)).sort((a, b) => a.localeCompare(b, 'pt-BR'))
-    return [...EXPENSE_CATEGORIES, ...extras]
-  }, [usadas])
+// O que acontece com o movimento se ficar com "Deixar o sistema decidir".
+function decisaoDoSistema(p: Previa | undefined): string {
+  if (!p) return 'Conferindo com o sistema...'
+  if (p.status === 'lancado') return `lançar como ${p.how ?? 'lançamento reconhecido'}`
+  if (p.status === 'conciliado') return `só conferir, sem criar nada novo (${p.how ?? 'já existe no sistema'})`
+  if (p.status === 'ignorado') return p.how ?? 'Não lança (regra de ignorar)'
+  if (p.status === 'ja_enviado') return 'Já enviado antes: não entra de novo'
+  if (p.status === 'possivel_duplicado') return `Não lança agora: parece repetido (${p.dup ?? 'um lançamento que já existe'}) e fica em "Para resolver"`
+  if (p.status === 'cartao') return 'Não lança agora: parece venda no cartão e fica em "Para resolver" para você conferir'
+  return 'Não reconheceu: não lança agora, fica em "Para resolver"'
 }
-
-export function CategoriaCampo({ categorias, valor, nova, onValor, onNova }: {
-  categorias: string[]; valor: string; nova: string; onValor: (v: string) => void; onNova: (v: string) => void
-}) {
-  return (
-    <div className="space-y-2">
-      <select value={valor} onChange={(e) => onValor(e.target.value)} className={campo} aria-label="Categoria">
-        <option value="">Categoria...</option>
-        {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
-        <option value={NOVA}>+ Nova categoria...</option>
-      </select>
-      {valor === NOVA && (
-        <input value={nova} onChange={(e) => onNova(e.target.value)} placeholder="Nome da nova categoria (ex.: Lanches da equipe)" className={campo} autoFocus />
-      )}
-    </div>
-  )
-}
-export const categoriaFinal = (valor: string, nova: string) => (valor === NOVA ? nova.trim() : valor)
 
 export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancado, onCancelar }: {
   unitId: string
@@ -95,7 +67,7 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
   const [itens, setItens] = useState<Item[]>(() => extrato.movimentos.map((m) => ({
     id: m.id, orig: { data: m.data, valor: m.valor, descricao: m.descricao },
     data: m.data, entrada: m.valor > 0, valor: Math.abs(m.valor).toFixed(2).replace('.', ','), descricao: m.descricao,
-    acao: 'auto', reservationId: '', expenseId: '', categoria: '', novaCategoria: '', fornecedor: '', descReceita: '', lembrar: true, paymentIds: [], incomeIds: [], valorVenda: '',
+    acao: 'auto', reservationId: '', expenseId: '', desp: despesaVazia(m.data), rec: receitaVazia(), lembrar: true, paymentIds: [], incomeIds: [], valorVenda: '',
   })))
   const [previa, setPrevia] = useState<Record<string, Previa> | null>(null)
   const [erroPrevia, setErroPrevia] = useState<string | null>(null)
@@ -110,7 +82,8 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
   // o que o sistema lançaria sozinho só vale depois que a pessoa confirma (um por um ou em lote)
   const [confirmados, setConfirmados] = useState<Set<string>>(new Set())
   const [loteAberto, setLoteAberto] = useState(false)
-  const categorias = useCategoriasDespesa()
+  // movimento corrigido (data, valor, sinal ou descrição): o sistema confere de novo e diz o que vai fazer
+  const [previaEd, setPreviaEd] = useState<Record<string, { chave: string; p: Previa }>>({})
 
   useEffect(() => {
     supabase.rpc('bank_preview', { p_unit: unitId, p_lines: extrato.movimentos }).then(({ data, error }) => {
@@ -138,14 +111,35 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
   }
   const editado = (x: Item) => x.data !== x.orig.data || x.descricao !== x.orig.descricao
     || (parseDecimal(x.valor) ?? 0) * (x.entrada ? 1 : -1) !== x.orig.valor
-  const precisaAtencao = (x: Item) => x.acao === 'auto' && ['possivel_duplicado', 'a_classificar', 'cartao'].includes(previa?.[x.id]?.status ?? '')
+  const chaveDe = (x: Item) => `${x.data}|${x.entrada ? 1 : -1}|${x.valor}|${x.descricao.trim()}`
+  // o que o sistema faria com o movimento como ele está agora (corrigido ou não)
+  const pDe = (x: Item): Previa | undefined => (editado(x) ? (previaEd[x.id]?.chave === chaveDe(x) ? previaEd[x.id].p : undefined) : previa?.[x.id])
+  const editadosAuto = itens.filter((x) => x.acao === 'auto' && editado(x))
+  const chavesEditados = JSON.stringify(editadosAuto.map((x) => x.id + chaveDe(x)))
+  useEffect(() => {
+    const faltam = editadosAuto.filter((x) => previaEd[x.id]?.chave !== chaveDe(x) && (parseDecimal(x.valor) ?? 0) > 0 && x.data)
+    if (!faltam.length) return
+    const t = setTimeout(async () => {
+      const linhas = faltam.map((x) => ({ id: x.id, data: x.data, valor: Math.round((parseDecimal(x.valor) ?? 0) * (x.entrada ? 1 : -1) * 100) / 100, descricao: x.descricao.trim() }))
+      const { data, error } = await supabase.rpc('bank_preview', { p_unit: unitId, p_lines: linhas })
+      if (error || !data) return
+      setPreviaEd((m) => {
+        const n = { ...m }
+        for (const x of faltam) { const p = (data as Record<string, Previa>)[x.id]; if (p) n[x.id] = { chave: chaveDe(x), p } }
+        return n
+      })
+    }, 500)
+    return () => clearTimeout(t)
+  }, [chavesEditados]) // eslint-disable-line react-hooks/exhaustive-deps
+  const conferindo = (x: Item) => x.acao === 'auto' && !pDe(x)
+  const precisaAtencao = (x: Item) => x.acao === 'auto' && ['possivel_duplicado', 'a_classificar', 'cartao'].includes(pDe(x)?.status ?? '')
   // movimento que o sistema lançaria ou baixaria por conta própria: exige confirmação explícita
-  const lancariaSozinho = (x: Item) => x.acao === 'auto' && ['lancado', 'conciliado'].includes(previa?.[x.id]?.status ?? '')
+  const lancariaSozinho = (x: Item) => x.acao === 'auto' && ['lancado', 'conciliado'].includes(pDe(x)?.status ?? '')
   const exigeConfirmacao = (x: Item) => x.acao === 'auto' && (lancariaSozinho(x) || editado(x) || !previa)
   const aConfirmar = itens.filter((x) => exigeConfirmacao(x) && !confirmados.has(x.id))
-  const confirmar = (ids: string[]) => setConfirmados((c) => new Set([...c, ...ids]))
+  const confirmar = (ids: string[]) => setConfirmados((c) => new Set([...c, ...ids.filter((id) => { const x = itens.find((i) => i.id === id); return x && !conferindo(x) })]))
   const visiveis = itens.filter((x) => filtro === 'todos' || precisaAtencao(x) || (filtro === 'confirmar' && aConfirmar.some((a) => a.id === x.id)))
-  const naoLancar = itens.filter((x) => x.acao === 'ignorar' || previa?.[x.id]?.status === 'ja_enviado').length
+  const naoLancar = itens.filter((x) => x.acao === 'ignorar' || pDe(x)?.status === 'ja_enviado').length
 
   function apagar(x: Item) {
     setItens((xs) => xs.filter((i) => i.id !== x.id))
@@ -170,7 +164,8 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
     if (!x.data) return 'Informe a data.'
     if (x.acao === 'festa' && !x.reservationId) return 'Escolha a festa.'
     if (x.acao === 'conta' && !x.expenseId) return 'Escolha a conta a pagar.'
-    if (x.acao === 'despesa' && !categoriaFinal(x.categoria, x.novaCategoria)) return 'Escolha ou crie a categoria.'
+    if (x.acao === 'despesa') return problemaDespesa(x.desp)
+    if (x.acao === 'auto' && editado(x) && !pDe(x)) return 'Espere o sistema conferir a correção.'
     return null
   }
 
@@ -188,8 +183,8 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
         : x.acao === 'festa' ? { tipo: 'festa', reservation_id: x.reservationId, ...(parseDecimal(x.valorVenda) ? { valor: parseDecimal(x.valorVenda) } : {}) }
         : x.acao === 'cartao_lancado' ? { tipo: 'cartao_lancado', payment_ids: x.paymentIds, income_ids: x.incomeIds }
         : x.acao === 'conta' ? { tipo: 'conta', expense_id: x.expenseId }
-        : x.acao === 'despesa' ? { tipo: 'despesa', category: categoriaFinal(x.categoria, x.novaCategoria), supplier: x.fornecedor, lembrar: x.lembrar }
-        : { tipo: 'receita', description: x.descReceita, lembrar: x.lembrar }
+        : x.acao === 'despesa' ? { tipo: 'despesa', ...payloadDespesa(x.desp), lembrar: x.lembrar }
+        : { tipo: 'receita', ...payloadReceita(x.rec), lembrar: x.lembrar }
       return { id: x.id, data: x.data, valor: Math.round(valor * 100) / 100, descricao: x.descricao.trim(), acao }
     })
     setBusy(true)
@@ -229,7 +224,7 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
                   <li key={x.id} className="px-3 py-2 flex flex-wrap gap-x-3 gap-y-0.5">
                     <span className="text-muted tabular-nums">{dia(x.data)}</span>
                     <span className={x.entrada ? 'text-teal font-semibold' : 'text-danger font-semibold'}>{x.entrada ? '+' : '−'} {brl(parseDecimal(x.valor) ?? 0)}</span>
-                    <span className="flex-1 min-w-[10rem]">{previa?.[x.id]?.how ?? 'o sistema decide ao lançar'}</span>
+                    <span className="flex-1 min-w-[10rem]">{decisaoDoSistema(pDe(x))}</span>
                   </li>
                 ))}
               </ul>
@@ -248,8 +243,8 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
       <ul className="mt-3 border border-line rounded-lg divide-y divide-line">
         {visiveis.length === 0 && <li className="px-3 py-3 text-sm text-muted">Nada precisa da sua atenção. Pode lançar.</li>}
         {visiveis.map((x) => {
-          const p = previa?.[x.id]
-          const ja = p?.status === 'ja_enviado'
+          const p = pDe(x)
+          const ja = p?.status === 'ja_enviado' && !editado(x)
           const valorNum = parseDecimal(x.valor) ?? 0
           const isOpen = aberto === x.id
           return (
@@ -267,7 +262,7 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
                       {x.entrada ? '+' : '−'} {brl(valorNum)}
                     </span>
                   </span>
-                  <Situacao x={x} p={p} editado={editado(x)} categoria={categoriaFinal(x.categoria, x.novaCategoria)}
+                  <Situacao x={x} p={p} editado={editado(x)}
                     festa={festas.find((f) => f.id === x.reservationId)?.label} conta={contas.find((c) => c.id === x.expenseId)?.label} />
                 </span>
                 {!ja && <Pencil className="w-3.5 h-3.5 text-muted mt-1 shrink-0" />}
@@ -287,7 +282,7 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
                     </>
                   ) : (
                     <>
-                      <button onClick={() => confirmar([x.id])} className="h-8 px-3 rounded-lg text-xs font-semibold bg-teal text-white">Confirmar</button>
+                      <button onClick={() => confirmar([x.id])} disabled={conferindo(x)} className="h-8 px-3 rounded-lg text-xs font-semibold bg-teal text-white disabled:opacity-50">{conferindo(x) ? 'Conferindo...' : 'Confirmar'}</button>
                       <button onClick={() => muda(x.id, { acao: 'ignorar', lembrar: false })} className="h-8 px-3 rounded-lg text-xs font-medium border border-line bg-surface">Não lançar</button>
                       <button onClick={() => setAberto(x.id)} className="h-8 px-3 rounded-lg text-xs font-medium border border-line bg-surface">É outra coisa</button>
                     </>
@@ -363,6 +358,13 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
                     </select>
                   </label>
 
+                  {x.acao === 'auto' && (
+                    <div className={`rounded-lg px-3 py-2 text-xs flex items-start gap-2 ${lancariaSozinho(x) ? 'bg-teal-light/60 text-teal' : 'bg-paper text-ink/80'}`}>
+                      <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span><b>O sistema decidiu:</b> {decisaoDoSistema(p)}{editado(x) && p ? ' (já com a sua correção)' : ''}</span>
+                    </div>
+                  )}
+
                   {x.acao === 'festa' && (
                     <select value={x.reservationId} onChange={(e) => muda(x.id, { reservationId: e.target.value })} className={campo} aria-label="Festa">
                       <option value="">Escolha a festa...</option>
@@ -406,14 +408,10 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
                     </select>
                   )}
                   {x.acao === 'despesa' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <CategoriaCampo categorias={categorias} valor={x.categoria} nova={x.novaCategoria}
-                        onValor={(v) => muda(x.id, { categoria: v })} onNova={(v) => muda(x.id, { novaCategoria: v })} />
-                      <input value={x.fornecedor} onChange={(e) => muda(x.id, { fornecedor: e.target.value })} placeholder="Fornecedor (opcional)" className={campo} />
-                    </div>
+                    <CamposDespesa d={x.desp} onChange={(d) => muda(x.id, { desp: { ...x.desp, ...d } })} valor={valorNum} dataMov={x.data} descricaoBanco={x.descricao} />
                   )}
                   {x.acao === 'receita' && (
-                    <input value={x.descReceita} onChange={(e) => muda(x.id, { descReceita: e.target.value })} placeholder="Descrição da receita (opcional)" className={campo} />
+                    <CamposReceita d={x.rec} onChange={(d) => muda(x.id, { rec: { ...x.rec, ...d } })} descricaoBanco={x.descricao} />
                   )}
                   {['despesa', 'receita', 'ignorar'].includes(x.acao) && (
                     <label className="flex items-center gap-2 text-xs text-muted">
@@ -457,27 +455,29 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
   )
 }
 
-function Situacao({ x, p, editado, categoria, festa, conta }: {
-  x: Item; p: Previa | undefined; editado: boolean; categoria: string; festa?: string; conta?: string
+function Situacao({ x, p, editado, festa, conta }: {
+  x: Item; p: Previa | undefined; editado: boolean; festa?: string; conta?: string
 }) {
   const linha = (icone: React.ReactNode, cor: string, texto: React.ReactNode) => (
     <span className={`mt-1 flex items-start gap-1.5 text-xs ${cor}`}>{icone}<span className="min-w-0">{texto}</span></span>
   )
-  if (p?.status === 'ja_enviado') return linha(<Check className="w-3.5 h-3.5 shrink-0" />, 'text-muted', 'Já enviado antes: não entra de novo')
+  if (p?.status === 'ja_enviado' && !editado) return linha(<Check className="w-3.5 h-3.5 shrink-0" />, 'text-muted', 'Já enviado antes: não entra de novo')
   if (x.acao === 'ignorar') return linha(<X className="w-3.5 h-3.5 shrink-0" />, 'text-muted', 'Não será lançado')
   if (x.acao !== 'auto') {
     const t = x.acao === 'cartao_lancado' ? `Venda no cartão já lançada${x.paymentIds.length + x.incomeIds.length ? ` (${x.paymentIds.length + x.incomeIds.length} venda${x.paymentIds.length + x.incomeIds.length > 1 ? 's' : ''})` : ''}: só confere`
       : x.acao === 'festa' ? `Pagamento da festa ${festa ?? '(escolha a festa)'}`
       : x.acao === 'conta' ? `Baixa da conta ${conta ?? '(escolha a conta)'}`
-      : x.acao === 'despesa' ? `Despesa · ${categoria || '(escolha a categoria)'}${x.fornecedor ? ' · ' + x.fornecedor : ''}`
-      : `Outra receita${x.descReceita ? ' · ' + x.descReceita : ''}`
+      : x.acao === 'despesa' ? resumoDespesa(x.desp)
+      : resumoReceita(x.rec)
     return linha(<Pencil className="w-3.5 h-3.5 shrink-0" />, 'text-purple', <>Você escolheu: <b>{t}</b></>)
   }
-  if (editado) return linha(<Clock className="w-3.5 h-3.5 shrink-0" />, 'text-muted', 'Corrigido: o sistema decide ao lançar')
-  if (!p) return linha(<Clock className="w-3.5 h-3.5 shrink-0" />, 'text-muted', 'Conferindo...')
-  if (p.status === 'lancado' || p.status === 'conciliado') return linha(<Sparkles className="w-3.5 h-3.5 shrink-0" />, 'text-teal', <>O sistema vai lançar: <b>{p.how}</b></>)
-  if (p.status === 'ignorado') return linha(<X className="w-3.5 h-3.5 shrink-0" />, 'text-muted', p.how ?? 'Será ignorado')
-  if (p.status === 'cartao') return linha(<CreditCard className="w-3.5 h-3.5 shrink-0" />, 'text-orange', <>Parece <b>venda no cartão</b>: pode ser de festa e já ter sido lançada. Confira.</>)
-  if (p.status === 'possivel_duplicado') return linha(<AlertTriangle className="w-3.5 h-3.5 shrink-0" />, 'text-orange', <>Pode ser repetido: <b>{p.dup ?? 'um lançamento que já existe'}</b></>)
-  return linha(<AlertTriangle className="w-3.5 h-3.5 shrink-0" />, 'text-amber', p.suggestions.length ? 'Não reconhecido: é alguma destas?' : 'Não reconhecido: escolha o que fazer, ou deixe para classificar depois')
+  const corrigido = editado ? ' (com a sua correção)' : ''
+  if (!p) return linha(<Clock className="w-3.5 h-3.5 shrink-0" />, 'text-muted', editado ? 'Conferindo a correção...' : 'Conferindo...')
+  if (p.status === 'lancado') return linha(<Sparkles className="w-3.5 h-3.5 shrink-0" />, 'text-teal', <>O sistema decidiu lançar: <b>{p.how}</b>{corrigido}</>)
+  if (p.status === 'conciliado') return linha(<Sparkles className="w-3.5 h-3.5 shrink-0" />, 'text-teal', <>O sistema decidiu só conferir: <b>{p.how}</b>{corrigido}</>)
+  if (p.status === 'ignorado') return linha(<X className="w-3.5 h-3.5 shrink-0" />, 'text-muted', <>O sistema decidiu não lançar: {p.how ?? 'regra de ignorar'}{corrigido}</>)
+  if (p.status === 'ja_enviado') return linha(<Check className="w-3.5 h-3.5 shrink-0" />, 'text-muted', 'Este movimento já foi enviado antes: não entra de novo')
+  if (p.status === 'cartao') return linha(<CreditCard className="w-3.5 h-3.5 shrink-0" />, 'text-orange', <>Parece <b>venda no cartão</b>: pode ser de festa e já ter sido lançada. Se deixar assim, fica em "Para resolver".</>)
+  if (p.status === 'possivel_duplicado') return linha(<AlertTriangle className="w-3.5 h-3.5 shrink-0" />, 'text-orange', <>Pode ser repetido: <b>{p.dup ?? 'um lançamento que já existe'}</b>. Se deixar assim, não lança e fica em "Para resolver".</>)
+  return linha(<AlertTriangle className="w-3.5 h-3.5 shrink-0" />, 'text-amber', p.suggestions.length ? 'Não reconhecido: é alguma destas? Se deixar assim, fica em "Para resolver".' : 'Não reconhecido: escolha o que fazer. Se deixar assim, não lança e fica em "Para resolver".')
 }

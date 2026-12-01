@@ -43,6 +43,7 @@ import { useModulo } from '../lib/useModulo'
 import { useUndo } from '../lib/UndoContext'
 import { SendReviewModal } from '../components/SendReviewModal'
 import { VendasBar, type TotaisBar } from '../components/VendasBar'
+import { ConvidadosAMais } from '../components/ConvidadosAMais'
 import { monthBounds } from '../lib/monthUtils'
 import { downloadPdf } from '../lib/pdfExport'
 import { escHtml } from '../lib/format'
@@ -146,6 +147,7 @@ interface FestaExtraItem {
   name: string
   quantity: number
   priceSnapshot: number
+  tipo: string | null
 }
 
 interface PackageHistoryEntry {
@@ -828,7 +830,7 @@ export function FestaDetalhe() {
   async function loadFestaExtras() {
     const { data } = await supabase
       .from('reservation_extra_items')
-      .select('id, quantity, price_snapshot, extra_item_id, extra_item:extra_items(name)')
+      .select('id, quantity, price_snapshot, extra_item_id, tipo, extra_item:extra_items(name)')
       .eq('reservation_id', id)
     setFestaExtras(
       (data ?? []).map((e: any) => ({
@@ -837,6 +839,7 @@ export function FestaDetalhe() {
         name: e.extra_item?.name ?? '—',
         quantity: Number(e.quantity),
         priceSnapshot: Number(e.price_snapshot),
+        tipo: e.tipo ?? null,
       })),
     )
   }
@@ -1047,6 +1050,12 @@ export function FestaDetalhe() {
           </Button>
         </Can>
 
+        {sobraSemCobranca > 0 && !large && (
+          <button type="button" onClick={irParaConvidadosAMais} className="w-full mb-3 rounded-xl bg-amber-light text-amber px-3 py-2.5 text-left text-xs font-semibold flex items-center justify-between gap-2">
+            <span>Chegaram {chegaramCheckin} e o plano é de {noPlano}{convidadosCobrados ? ` + ${convidadosCobrados} vendidos a mais` : ''}: {sobraSemCobranca} a mais sem cobrança.</span>
+            <span className="shrink-0 underline">Cobrar →</span>
+          </button>
+        )}
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs text-muted">
             {guestEntries.filter((g) => g.arrived).length} de {guestEntries.length} convidado(s) chegaram
@@ -1260,6 +1269,16 @@ export function FestaDetalhe() {
 
   const checklistConcluidos = checklist.filter((c) => c.done).length
 
+  // convidados a mais: plano x check-in
+  const noPlano = (festa?.convidados ?? 0) + (festa?.courtesyGuests ?? 0)
+  const chegaramCheckin = guestListToken ? (guestEntries.length ? guestEntries.filter((g) => g.arrived).length : null) : festa?.portalEncerradoEm ? (festa.convidadosChegaram ?? null) : null
+  const convidadosCobrados = festaExtras.find((e) => e.tipo === 'convidados')?.quantity ?? 0
+  const sobraSemCobranca = chegaramCheckin != null && noPlano > 0 ? Math.max(0, chegaramCheckin - noPlano - convidadosCobrados) : 0
+  function irParaConvidadosAMais() {
+    setTab('financeiro')
+    setTimeout(() => document.getElementById('convidados-a-mais')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80)
+  }
+
   const sortedGuestEntries = useMemo(
     () => (guestSortAlpha ? [...guestEntries].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) : guestEntries),
     [guestEntries, guestSortAlpha],
@@ -1310,8 +1329,18 @@ export function FestaDetalhe() {
         acao: 'Abrir checklist',
       })
     }
+    if (sobraSemCobranca > 0) {
+      itens.unshift({
+        key: 'convidados',
+        titulo: `${sobraSemCobranca} ${sobraSemCobranca === 1 ? 'convidado' : 'convidados'} acima do plano sem cobrança`,
+        tone: 'amber',
+        detalhes: [`O plano é de ${noPlano} e o check-in marcou ${chegaramCheckin}.`],
+        aba: 'financeiro',
+        acao: 'Cobrar',
+      })
+    }
     return itens
-  }, [saldoDevedor, dueDate, checklist])
+  }, [saldoDevedor, dueDate, checklist, sobraSemCobranca, noPlano, chegaramCheckin])
   const pendencias = pendenciaItens.length
 
   if (loading) {
@@ -1922,7 +1951,7 @@ export function FestaDetalhe() {
       setError('Não foi possível adicionar o item extra.')
       return
     }
-    setFestaExtras((prev) => [...prev, { id: data.id, extraItemId: extra.id, name: extra.name, quantity: qtd, priceSnapshot: preco }])
+    setFestaExtras((prev) => [...prev, { id: data.id, extraItemId: extra.id, name: extra.name, quantity: qtd, priceSnapshot: preco, tipo: null }])
     setNovoExtraQtd('1')
     setNovoExtraCortesia(false)
   }
@@ -2591,7 +2620,7 @@ export function FestaDetalhe() {
             </button>
           </div>
           <p className="text-sm text-muted mt-1">
-            {festa.data} · {festa.horario} · {festa.unidadeNome} · {festa.convidados} convidados
+            {festa.data} · {festa.horario} · {festa.unidadeNome} · {festa.convidados} convidados{convidadosCobrados ? ` + ${convidadosCobrados} a mais` : ''}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -2817,7 +2846,7 @@ export function FestaDetalhe() {
               )}
               <div className="flex justify-between">
                 <dt className="text-muted">Convidados</dt>
-                <dd>{festa.convidados}{festa.courtesyGuests ? ` + ${festa.courtesyGuests} cortesia` : ''}</dd>
+                <dd>{festa.convidados}{festa.courtesyGuests ? ` + ${festa.courtesyGuests} cortesia` : ''}{convidadosCobrados ? ` + ${convidadosCobrados} a mais` : ''}</dd>
               </div>
               <div className="flex justify-between"><dt className="text-muted">Unidade</dt><dd>{festa.unidadeNome}</dd></div>
               <div className="flex justify-between items-center">
@@ -3169,6 +3198,10 @@ export function FestaDetalhe() {
               </ul>
             </Card>
           )}
+          <div id="convidados-a-mais">
+            <ConvidadosAMais reservationId={festa.id} packageId={festa.packageId} noPlano={noPlano} chegaram={chegaramCheckin}
+              onMudou={() => { loadFestaExtras(); loadPayments(); loadFesta() }} />
+          </div>
           <InstallmentsCard
             reservationId={id!}
             cliente={festa.cliente}
@@ -3246,7 +3279,7 @@ export function FestaDetalhe() {
             </p>
             <table className="w-full text-sm mb-3">
               <tbody className="divide-y divide-line">
-                {festaExtras.map((e) => (
+                {festaExtras.filter((e) => e.tipo !== 'convidados').map((e) => (
                   <tr key={e.id}>
                     <td className="py-2">{e.name}</td>
                     <td className="py-2 text-muted">{e.priceSnapshot === 0 ? `+${e.quantity} · cortesia` : `${e.quantity}x ${currency(e.priceSnapshot)}`}</td>
@@ -3260,7 +3293,7 @@ export function FestaDetalhe() {
                     </td>
                   </tr>
                 ))}
-                {festaExtras.length === 0 && (
+                {festaExtras.filter((e) => e.tipo !== 'convidados').length === 0 && (
                   <tr><td colSpan={4} className="py-3 text-center text-muted">Nenhum item extra adicionado ainda.</td></tr>
                 )}
               </tbody>

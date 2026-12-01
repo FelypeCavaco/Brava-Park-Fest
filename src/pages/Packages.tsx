@@ -25,6 +25,7 @@ interface PackageRow {
   valid_from: string | null
   valid_until: string | null
   hot_dish_count: number
+  extra_guest_price: number | null
 }
 
 interface ExtraRow {
@@ -65,6 +66,7 @@ export function Packages() {
   const [pkgPrecoFds, setPkgPrecoFds] = useState('')
   const [pkgUnidade, setPkgUnidade] = useState('todas')
   const [pkgLimite, setPkgLimite] = useState('')
+  const [pkgPorPessoa, setPkgPorPessoa] = useState('')
   const [pkgDuracao, setPkgDuracao] = useState('')
   const [pkgItens, setPkgItens] = useState('')
   const [pkgValidFrom, setPkgValidFrom] = useState('')
@@ -88,7 +90,7 @@ export function Packages() {
   async function loadAll() {
     setLoading(true)
     const [{ data: pkgs, error: pkgErr }, { data: extraData, error: extraErr }, { data: costData }] = await Promise.all([
-      supabase.from('packages').select('id, name, description, base_price, weekday_price, weekend_price, unit_id, guest_limit, duration_hours, included_items, valid_from, valid_until, hot_dish_count').eq('active', true).order('name'),
+      supabase.from('packages').select('id, name, description, base_price, weekday_price, weekend_price, unit_id, guest_limit, duration_hours, included_items, valid_from, valid_until, hot_dish_count, extra_guest_price').eq('active', true).order('name'),
       supabase.from('extra_items').select('id, name, price, adds_hot_dishes').order('name'),
       supabase.from('package_costs').select('*'),
     ])
@@ -112,6 +114,7 @@ export function Packages() {
         valid_from: p.valid_from ?? null,
         valid_until: p.valid_until ?? null,
         hot_dish_count: Number(p.hot_dish_count ?? 0),
+        extra_guest_price: p.extra_guest_price != null ? Number(p.extra_guest_price) : null,
       })).sort(comparePackageNames),
     )
     setExtras((extraData ?? []).map((e) => ({ id: e.id, name: e.name, price: Number(e.price), adds_hot_dishes: Number(e.adds_hot_dishes ?? 0) })))
@@ -135,6 +138,7 @@ export function Packages() {
     setPkgPrecoFds('')
     setPkgUnidade('todas')
     setPkgLimite('')
+    setPkgPorPessoa('')
     setPkgDuracao('')
     setPkgItens('')
     setPkgValidFrom('')
@@ -151,6 +155,7 @@ export function Packages() {
     setPkgPrecoFds(p.weekend_price != null ? String(p.weekend_price) : '')
     setPkgUnidade(p.unit_id ? dbIdToSlug[p.unit_id] ?? 'todas' : 'todas')
     setPkgLimite(p.guest_limit != null ? String(p.guest_limit) : '')
+    setPkgPorPessoa(p.extra_guest_price != null ? String(p.extra_guest_price).replace('.', ',') : '')
     setPkgDuracao(p.duration_hours != null ? String(p.duration_hours) : '')
     setPkgItens(p.included_items ?? '')
     setPkgValidFrom(p.valid_from ?? '')
@@ -178,6 +183,7 @@ export function Packages() {
       valid_from: pkgValidFrom || null,
       valid_until: pkgValidUntil || null,
       hot_dish_count: Math.max(0, Math.round(Number(pkgPratos) || 0)),
+      extra_guest_price: pkgPorPessoa.trim() ? Math.max(0, Number(pkgPorPessoa.replace(/\./g, '').replace(',', '.')) || 0) : null,
     }
 
     const query = editingPackageId
@@ -204,6 +210,7 @@ export function Packages() {
       valid_from: data.valid_from ?? null,
       valid_until: data.valid_until ?? null,
       hot_dish_count: Number(data.hot_dish_count ?? 0),
+      extra_guest_price: data.extra_guest_price != null ? Number(data.extra_guest_price) : null,
     }
     setPackages((prev) => (editingPackageId ? prev.map((p) => (p.id === editingPackageId ? saved : p)) : [...prev, saved]).sort(comparePackageNames))
     setShowPackageForm(false)
@@ -382,6 +389,7 @@ export function Packages() {
                       {p.duration_hours ? `${p.duration_hours}h de duração` : ''}
                     </p>
                   )}
+                  {p.extra_guest_price != null && <p className="text-xs text-muted mt-1">Convidado a mais: {p.extra_guest_price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} por pessoa</p>}
                   <p className="text-xs text-muted mt-1">{p.hot_dish_count > 0 ? `${p.hot_dish_count} prato(s) quente(s) incluso(s)` : 'Sem pratos quentes inclusos'}</p>
                   {(p.valid_from || p.valid_until) && (() => {
                     const hoje = new Date().toISOString().slice(0, 10)
@@ -559,6 +567,11 @@ export function Packages() {
                     placeholder="Ex: 4"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs text-muted mb-1" htmlFor="pkg-por-pessoa">Valor por convidado a mais (R$)</label>
+                <input id="pkg-por-pessoa" inputMode="decimal" value={pkgPorPessoa} onChange={(e) => setPkgPorPessoa(e.target.value)} className="w-full border border-line rounded-lg px-3 py-2 text-sm" placeholder="Ex: 35,00" />
+                <p className="text-[11px] text-muted mt-1">Quando vierem mais pessoas que o limite, a festa já sugere esse valor por pessoa. Pode deixar em branco.</p>
               </div>
               <div>
                 <label className="block text-xs text-muted mb-1">Itens inclusos (usado no contrato)</label>

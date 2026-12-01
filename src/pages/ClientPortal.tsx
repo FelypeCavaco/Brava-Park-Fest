@@ -138,6 +138,7 @@ interface PortalData {
   hora_extra: number | null
   pacote: string | null
   convidados_limite: number
+  convidados_a_mais?: number
   pratos_inclusos: number
   pratos_adicionais: number
   pratos: string[]
@@ -1141,7 +1142,7 @@ export function ClientPortal() {
                   ['Plano', d.pacote ?? '—'],
                   ...x.secoes.filter((sc) => sc.modo === 'pacote').map((sc) => [sc.nome, `${d.pratos_inclusos} do plano${d.pratos_adicionais ? ` + ${d.pratos_adicionais} adicional(is)` : ''}`]),
                   ['Data e horário', `${dataBr(d.data)} · ${hora(d.inicio)} às ${hora(d.fim)}`],
-                  ['Convidados', `até ${d.convidados_limite}`],
+                  ['Convidados', `até ${d.convidados_limite}${d.convidados_a_mais ? ` (${d.convidados_a_mais} a mais incluídos)` : ''}`],
                   ['Valor', brl(d.valor_total)],
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-3 py-2.5" style={{ borderBottom: `1px solid ${C.linha}` }}>

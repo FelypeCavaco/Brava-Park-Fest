@@ -69,7 +69,7 @@ export function PreCadastros({ onMudou }: { onMudou: () => void }) {
             <div key={p.id} className="rounded-xl border border-line p-4 space-y-2.5">
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <p className="font-semibold">{p.dados.responsavel}</p>
-                <p className="text-xs text-muted">CPF {mascaraCpf(p.dados.cpf)} · {mascaraTelefone(p.dados.telefone)}{p.dados.email ? ` · ${p.dados.email}` : ''}</p>
+                <p className="text-xs text-muted">{p.dados.cpf ? `CPF ${mascaraCpf(p.dados.cpf)}` : 'Sem CPF'} ·{mascaraTelefone(p.dados.telefone)}{p.dados.email ? ` · ${p.dados.email}` : ''}</p>
                 <p className="text-[11px] text-muted ml-auto">enviado às {horaMin(p.criado_em)}</p>
               </div>
               <div className="flex flex-wrap gap-1.5">

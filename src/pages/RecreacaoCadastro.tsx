@@ -9,7 +9,7 @@ import { mascaraCpf, mascaraTelefone } from '../lib/recreacao'
 // O envio não cria a família: a recepção confere e aprova. Esta página só
 // ENVIA; ela nunca mostra dados de ninguém.
 
-interface Casa { ok: boolean; casa?: { nome: string; logo: string | null }; termo?: string }
+interface Casa { ok: boolean; cpfObrig?: boolean; casa?: { nome: string; logo: string | null }; termo?: string }
 interface Kid { nome: string; nascimento: string; cuidados: string }
 interface Aut { nome: string; parentesco: string }
 
@@ -87,7 +87,7 @@ export function RecreacaoCadastro() {
 
         <Secao icone={UserRound} titulo="Seus dados">
           <Campo rotulo="Nome completo"><input className="campo" required autoComplete="name" maxLength={120} value={resp.responsavel} onChange={(e) => setResp({ ...resp, responsavel: e.target.value })} /></Campo>
-          <Campo rotulo="CPF"><input className="campo" required inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={resp.cpf} onChange={(e) => setResp({ ...resp, cpf: mascaraCpf(e.target.value) })} /></Campo>
+          <Campo rotulo={casa.cpfObrig === false ? 'CPF (se tiver)' : 'CPF'}><input className="campo" required={casa.cpfObrig !== false} inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={resp.cpf} onChange={(e) => setResp({ ...resp, cpf: mascaraCpf(e.target.value) })} /></Campo>
           <Campo rotulo="WhatsApp com DDD"><input className="campo" required inputMode="tel" autoComplete="tel" placeholder="(00) 00000-0000" value={resp.telefone} onChange={(e) => setResp({ ...resp, telefone: mascaraTelefone(e.target.value) })} /></Campo>
           <Campo rotulo="E-mail (opcional)"><input className="campo" type="email" autoComplete="email" maxLength={120} value={resp.email} onChange={(e) => setResp({ ...resp, email: e.target.value })} /></Campo>
         </Secao>

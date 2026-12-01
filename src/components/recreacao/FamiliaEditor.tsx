@@ -105,6 +105,8 @@ export function FamiliaEditor({ familiaId, funcoes, regras, termo, onSalvo, onFe
 
   const cpfDig = soDigitos(resp.cpf)
   const cpfErrado = cpfDig.length > 0 && (cpfDig.length < 11 || !cpfValido(cpfDig))
+  // quem já estava cadastrado sem CPF continua podendo ser editado
+  const cpfExigido = funcoes.cpfObrig === true && (!familiaId || !!original?.cpf)
   const bloqueio = parecidas.find((p) => p.bloqueia)
   const avisos = parecidas.filter((p) => !p.bloqueia && !ignoradas.includes(p.id))
   const ativas = criancas.filter((c) => c.ativo)
@@ -136,6 +138,7 @@ export function FamiliaEditor({ familiaId, funcoes, regras, termo, onSalvo, onFe
   async function salvar() {
     setErro(null)
     if (cpfErrado) return setErro('Confira o CPF.')
+    if (cpfExigido && !cpfDig) return setErro('Informe o CPF do responsável.')
     if (!familiaId && !termoOk) return setErro('Marque que o responsável aceitou o termo de responsabilidade.')
     if (funcoes.foto !== 'nao' && funcoes.fotoObrig && funcoes.foto === 'cadastro' && ativas.some((c) => !fotos[c.chave])) return setErro('Tire a foto de cada criança.')
     setSalvando(true)
@@ -224,7 +227,7 @@ export function FamiliaEditor({ familiaId, funcoes, regras, termo, onSalvo, onFe
         <Secao icone={UserRound} titulo="Responsável">
           <div className="grid sm:grid-cols-2 gap-3">
             <Campo label="Nome completo"><input className="campo" value={resp.responsavel} onChange={(e) => setResp({ ...resp, responsavel: e.target.value })} autoComplete="off" /></Campo>
-            <Campo label="CPF" erro={cpfErrado ? 'CPF incompleto ou inválido' : undefined}>
+            <Campo label={funcoes.cpfObrig === true ? 'CPF' : 'CPF (opcional)'} erro={cpfErrado ? 'CPF incompleto ou inválido' : undefined}>
               <input className="campo" inputMode="numeric" value={resp.cpf} onChange={(e) => setResp({ ...resp, cpf: mascaraCpf(e.target.value) })} placeholder="000.000.000-00" />
             </Campo>
             <Campo label="WhatsApp"><input className="campo" inputMode="tel" value={resp.telefone} onChange={(e) => setResp({ ...resp, telefone: mascaraTelefone(e.target.value) })} placeholder="(00) 00000-0000" /></Campo>

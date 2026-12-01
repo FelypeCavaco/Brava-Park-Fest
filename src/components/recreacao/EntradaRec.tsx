@@ -38,6 +38,7 @@ export function EntradaRec({ unidades, unidadeInicial, funcoes, regras, termo, d
   const gerente = can('action:recreacao.gerente')
   const { brand } = useCompany()
   const [fotosEnt, setFotosEnt] = useState<Record<string, { blob: Blob; url: string }>>({}) // criança -> foto desta entrada
+  const [enviandoFoto, setEnviandoFoto] = useState(false)
   // com mais de uma unidade e o sistema em 'todas', a recepção escolhe (não vem nenhuma marcada)
   const [unidade, setUnidade] = useState(unidadeInicial ?? (unidades.length === 1 ? unidades[0].id : ''))
   const [busca, setBusca] = useState('')
@@ -116,11 +117,29 @@ export function EntradaRec({ unidades, unidadeInicial, funcoes, regras, termo, d
       else if (p.regra.cobranca === 'entrada' && Number(p.regra.valor) > 0 && !e.usarExcecao && e.dividir && !partesBatem(e.partes ?? [], Number(p.regra.valor))) out.push(`Confira a divisão do pagamento de ${c?.nome.split(' ')[0]}: a soma precisa fechar ${brl(Number(p.regra.valor))}.`)
       else if (p.regra.cobranca === 'entrada' && Number(p.regra.valor) > 0 && !e.usarExcecao && !e.dividir && !e.forma) out.push(`Escolha como ${c?.nome.split(' ')[0]} paga.`)
       if (e.usarExcecao && e.excecao.trim().length < 3) out.push('Escreva o motivo da exceção.')
-      if (funcoes.fotoObrig && funcoes.foto === 'cadastro' && !c?.foto_path) out.push(`Tire a foto de ${c?.nome.split(' ')[0]} (no cadastro).`)
+      if (funcoes.fotoObrig && funcoes.foto === 'cadastro' && !c?.foto_path) out.push(can('action:recreacao.familias_editar') ? `Tire a foto de ${c?.nome.split(' ')[0]}.` : `Falta a foto de ${c?.nome.split(' ')[0]}: chame quem pode editar o cadastro.`)
       if (funcoes.fotoObrig && funcoes.foto === 'entrada' && !fotosEnt[cid]) out.push(semNet ? 'Sem internet: a foto obrigatória precisa de sinal.' : `Tire a foto de ${c?.nome.split(' ')[0]}.`)
     }
     return out
   }, [linhas, unidade, familia, planos, funcoes, fotosEnt, semNet]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // casa que tira a foto uma vez: a criança ainda sem foto é fotografada aqui mesmo, e a foto já vai para o cadastro
+  async function fotoDoCadastro(cid: string, arq: Blob) {
+    if (!emp) return
+    setEnviandoFoto(true); setErro(null)
+    try {
+      const blob = arq instanceof File ? await reduzir(arq) : arq
+      const path = `${emp}/${cid}.jpg`
+      const up = await supabase.storage.from('recreacao-fotos').upload(path, blob, { upsert: true, contentType: 'image/jpeg' })
+      if (up.error) throw up.error
+      const { error } = await supabase.rpc('rec_crianca_foto', { p_crianca: cid, p_path: path })
+      if (error) throw error
+      setFotosEnt((m) => ({ ...m, [cid]: { blob, url: URL.createObjectURL(blob) } }))
+      setFamilia((f) => f && { ...f, criancas: f.criancas.map((c) => (c.id === cid ? { ...c, foto_path: path } : c)) })
+    } catch {
+      setErro('A foto não foi salva. Confira a internet e tente de novo.')
+    } finally { setEnviandoFoto(false) }
+  }
 
   // sem sinal: guarda no aparelho com a hora real e o código; o envio é automático quando a internet volta
   function guardarSemInternet() {
@@ -352,6 +371,14 @@ export function EntradaRec({ unidades, unidadeInicial, funcoes, regras, termo, d
                             <span>{fotosEnt[c.id!] ? "Tirar outra foto de hoje" : `Tirar a foto de hoje${funcoes.fotoObrig ? " (obrigatória)" : ""}`}</span>
                           </FotoBotao>
                         )}
+                        {funcoes.foto === 'cadastro' && can('action:recreacao.familias_editar') && !semNet && (!c.foto_path || fotosEnt[c.id!]) && (
+                          <FotoBotao titulo={`Foto de ${c.nome.split(' ')[0]}`} className="sm:col-span-2 flex items-center gap-3 text-left text-xs font-medium text-muted" onFoto={(arq) => fotoDoCadastro(c.id!, arq)}>
+                            <span className={`relative w-16 h-16 rounded-xl overflow-hidden flex items-center justify-center border-2 border-dashed shrink-0 ${fotosEnt[c.id!] ? 'border-transparent' : 'border-line bg-surface'}`}>
+                              {fotosEnt[c.id!] ? <img src={fotosEnt[c.id!].url} alt={`Foto de ${c.nome}`} className="w-full h-full object-cover" /> : <Camera className="w-5 h-5" />}
+                            </span>
+                            <span>{fotosEnt[c.id!] ? 'Foto salva no cadastro. Toque para tirar outra.' : `Tirar a foto de ${c.nome.split(' ')[0]}${funcoes.fotoObrig ? ' (obrigatória)' : ''}. Fica salva no cadastro.`}</span>
+                          </FotoBotao>
+                        )}
                         {p && p.regra.cobranca === 'entrada' && Number(p.regra.valor) > 0 && (
                           <div className="sm:col-span-2 space-y-2">
                             {!e.usarExcecao && !e.dividir && (
@@ -390,7 +417,7 @@ export function EntradaRec({ unidades, unidadeInicial, funcoes, regras, termo, d
               {pendencias.length > 0 && linhas.length > 0 && <p className="text-xs text-amber mt-1">{pendencias[0]}</p>}
             </div>
             <Button variant="ghost" onClick={onFechar}>Cancelar</Button>
-            <Button onClick={confirmar} disabled={salvando || pendencias.length > 0 || !familia.termo_aceito_em}><LogIn className="w-4 h-4" />{salvando ? 'Registrando...' : `Dar entrada${linhas.length > 1 ? ` (${linhas.length})` : ''}`}</Button>
+            <Button onClick={confirmar} disabled={salvando || enviandoFoto || pendencias.length > 0 || !familia.termo_aceito_em}><LogIn className="w-4 h-4" />{salvando ? 'Registrando...' : `Dar entrada${linhas.length > 1 ? ` (${linhas.length})` : ''}`}</Button>
           </div>
         </>
       )}

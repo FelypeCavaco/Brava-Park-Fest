@@ -128,6 +128,7 @@ export type CampoFuncao =
 export const FUNCOES_REC: { grupo: string; itens: CampoFuncao[] }[] = [
   { grupo: 'Cadastro das famílias', itens: [
     { k: 'autocadastro', label: 'Autocadastro por QR (o responsável preenche no celular e a recepção confere)', tipo: 'bool' },
+    { k: 'cpfObrig', label: 'CPF obrigatório no cadastro (desligado, quem não tem CPF, como estrangeiros, se cadastra normalmente)', tipo: 'bool' },
   ] },
   { grupo: 'Segurança na entrega', itens: [
     { k: 'codigo', label: 'Pedir o código de retirada na saída', tipo: 'bool' },

@@ -5,6 +5,7 @@ import { Card } from './ui/Card'
 import { Button } from './ui/Button'
 import { supabase } from '../lib/supabaseClient'
 import { brl, friendlyDbError, parseDecimal } from '../lib/format'
+import { BuscaFesta } from './extrato/BuscaFesta'
 import { CamposDespesa, CamposReceita, despesaVazia, receitaVazia, problemaDespesa, payloadDespesa, payloadReceita, resumoDespesa, resumoReceita, type DadosDespesa, type DadosReceita } from './extrato/CamposLancamento'
 import type { ExtratoArquivo } from '../lib/extratoArquivo'
 
@@ -366,10 +367,8 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
                   )}
 
                   {x.acao === 'festa' && (
-                    <select value={x.reservationId} onChange={(e) => muda(x.id, { reservationId: e.target.value })} className={campo} aria-label="Festa">
-                      <option value="">Escolha a festa...</option>
-                      {festas.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-                    </select>
+                    <BuscaFesta unitId={unitId} dataRef={x.data} valor={x.reservationId} valorMovimento={valorNum}
+                      onValor={(id) => muda(x.id, { reservationId: id })} />
                   )}
                   {x.acao === 'cartao_lancado' && (
                     <div className="space-y-1.5">

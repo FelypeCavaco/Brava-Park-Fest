@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabaseClient'
 import { brl, friendlyDbError } from '../lib/format'
 import { ACEITOS, PdfComSenha, lerExtrato, type ExtratoArquivo } from '../lib/extratoArquivo'
 import { ExtratoConferencia } from '../components/ExtratoConferencia'
+import { BuscaFesta } from '../components/extrato/BuscaFesta'
 import { CamposDespesa, CamposReceita, despesaVazia, receitaVazia, problemaDespesa, payloadDespesa, payloadReceita } from '../components/extrato/CamposLancamento'
 
 // Extrato do banco: a pessoa envia o arquivo OFX e o sistema lança sozinho
@@ -31,6 +32,7 @@ interface Linha {
   dup_expense_id: string | null
   dup_income_id: string | null
   dup_line_id: string | null
+  dup_cost_id?: string | null
   suggestions: { reservation_id?: string; expense_id?: string; payment_id?: string; kind?: string; income_ids?: string[]; bate?: boolean; label: string }[]
   decided_by_name: string | null
 }
@@ -77,7 +79,7 @@ export function BankStatement() {
   const load = useCallback(async () => {
     setLoading(true)
     let q = supabase.from('bank_statement_lines')
-      .select('id, unit_id, posted_date, amount, description, status, how, auto, dup_payment_id, dup_expense_id, dup_income_id, dup_line_id, suggestions, decided_by_name')
+      .select('id, unit_id, posted_date, amount, description, status, how, auto, dup_payment_id, dup_expense_id, dup_income_id, dup_line_id, dup_cost_id, suggestions, decided_by_name')
       .gte('posted_date', format(subDays(new Date(), 180), 'yyyy-MM-dd'))
       .order('posted_date', { ascending: false }).order('created_at', { ascending: true }).limit(1000)
     if (filtroUnidade) q = q.eq('unit_id', filtroUnidade)
@@ -95,6 +97,7 @@ export function BankStatement() {
     const exps = ls.map((l) => l.dup_expense_id).filter(Boolean) as string[]
     const incs = ls.map((l) => l.dup_income_id).filter(Boolean) as string[]
     const movs = ls.map((l) => l.dup_line_id).filter(Boolean) as string[]
+    const custos = ls.map((l) => l.dup_cost_id).filter(Boolean) as string[]
     const desc: Record<string, string> = {}
     await Promise.all([
       pays.length && supabase.from('payments').select('id, amount, payment_date, payment_method, notes, reservation:reservations(event_date, child_name, client:clients(name))').in('id', pays)
@@ -113,6 +116,11 @@ export function BankStatement() {
       movs.length && supabase.from('bank_statement_lines').select('id, description, import:bank_statement_imports(file_name, created_at)').in('id', movs)
         .then(({ data: d }) => (d ?? []).forEach((b: any) => {
           desc[b.id] = `Movimento “${b.description}” do extrato ${b.import?.file_name ? '“' + b.import.file_name + '” ' : ''}enviado em ${b.import ? format(new Date(b.import.created_at), 'dd/MM/yyyy') : '—'}`
+        })),
+      custos.length && supabase.from('reservation_costs').select('id, amount, description, reservation:reservations(event_date, child_name, client:clients(name))').in('id', custos)
+        .then(({ data: d }) => (d ?? []).forEach((c: any) => {
+          desc[c.id] = `Custo "${c.description}" de ${brl(Number(c.amount))} já lançado na festa de ${c.reservation ? format(parseISO(c.reservation.event_date), 'dd/MM') : '—'}`
+            + `${c.reservation?.child_name ? ' · ' + c.reservation.child_name : ''} (${c.reservation?.client?.name ?? '—'})`
         })),
     ])
     setDuplicados(desc)
@@ -280,7 +288,7 @@ export function BankStatement() {
             {visiveis.map((l) => (
               <LinhaExtrato key={l.id} l={l} aberto={aberto === l.id} onAbrir={() => setAberto(aberto === l.id ? null : l.id)}
                 unidade={units.length > 1 ? unitNameById[l.unit_id] : undefined}
-                duplicado={duplicados[l.dup_line_id ?? l.dup_payment_id ?? l.dup_expense_id ?? l.dup_income_id ?? ''] ?? null}
+                duplicado={duplicados[l.dup_line_id ?? l.dup_payment_id ?? l.dup_expense_id ?? l.dup_income_id ?? l.dup_cost_id ?? ''] ?? null}
                 busy={busy} onResolver={resolver} onDesfazer={desfazer} />
             ))}
           </ul>
@@ -402,20 +410,9 @@ function ClassificarEntrada({ l, busy, onResolver, onFechar }: {
   l: Linha; busy: boolean; onResolver: (l: Linha, action: string, dados?: Record<string, unknown>) => void; onFechar: () => void
 }) {
   const [modo, setModo] = useState<'festa' | 'receita' | 'ignorar'>('festa')
-  const [festas, setFestas] = useState<{ id: string; label: string }[]>([])
   const [festa, setFesta] = useState(l.suggestions[0]?.reservation_id ?? '')
   const [rec, setRec] = useState(receitaVazia())
   const [lembrar, setLembrar] = useState(true)
-
-  useEffect(() => {
-    supabase.from('reservations').select('id, event_date, child_name, client:clients(name)')
-      .eq('unit_id', l.unit_id).neq('status', 'cancelada')
-      .gte('event_date', format(subDays(parseISO(l.posted_date), 120), 'yyyy-MM-dd'))
-      .order('event_date').limit(400)
-      .then(({ data }) => setFestas((data ?? []).map((r: any) => ({
-        id: r.id, label: `${format(parseISO(r.event_date), 'dd/MM/yyyy')}${r.child_name ? ' · ' + r.child_name : ''} (${r.client?.name ?? '—'})`,
-      }))))
-  }, [l.unit_id, l.posted_date])
 
   return (
     <div className="mt-2 rounded-lg border border-line bg-paper p-3 space-y-3 text-sm">
@@ -435,13 +432,10 @@ function ClassificarEntrada({ l, busy, onResolver, onFechar }: {
               ))}
             </div>
           )}
-          <label className="block">
-            <span className="block text-xs text-muted mb-1">{l.suggestions.length ? 'Ou escolha outra festa' : 'De qual festa?'}</span>
-            <select value={festa} onChange={(e) => setFesta(e.target.value)} className={campo}>
-              <option value="">Escolha a festa...</option>
-              {festas.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-            </select>
-          </label>
+          <div>
+            <span className="block text-xs text-muted mb-1">{l.suggestions.length ? 'Ou procure outra festa' : 'De qual festa?'}</span>
+            <BuscaFesta unitId={l.unit_id} dataRef={l.posted_date} valor={festa} onValor={setFesta} valorMovimento={Math.abs(l.amount)} />
+          </div>
           <Botoes busy={busy} ok={!!festa} onOk={() => onResolver(l, 'festa', { reservation_id: festa })} onFechar={onFechar} texto="Lançar na festa" />
         </>
       )}
@@ -546,20 +540,9 @@ function ConferirCartao({ l, busy, onResolver }: {
   const [modo, setModo] = useState<'lancado' | 'festa' | 'nao'>('lancado')
   const [marcadas, setMarcadas] = useState<string[]>(() => vendas.filter((v) => v.bate).slice(0, 1).map((v) => v.payment_id!))
   const [marcadasBar, setMarcadasBar] = useState<string[]>(() => (vendas.some((v) => v.bate) ? [] : vendasBar.filter((v) => v.bate).slice(0, 1).flatMap((v) => v.income_ids!)))
-  const [festas, setFestas] = useState<{ id: string; label: string }[]>([])
   const [festa, setFesta] = useState('')
   const [valor, setValor] = useState(Math.abs(l.amount).toFixed(2).replace('.', ','))
   const [descricao, setDescricao] = useState('')
-
-  useEffect(() => {
-    supabase.from('reservations').select('id, event_date, child_name, client:clients(name)')
-      .eq('unit_id', l.unit_id).neq('status', 'cancelada')
-      .gte('event_date', format(subDays(parseISO(l.posted_date), 120), 'yyyy-MM-dd'))
-      .order('event_date').limit(400)
-      .then(({ data }) => setFestas((data ?? []).map((r: any) => ({
-        id: r.id, label: `${format(parseISO(r.event_date), 'dd/MM/yyyy')}${r.child_name ? ' · ' + r.child_name : ''} (${r.client?.name ?? '—'})`,
-      }))))
-  }, [l.unit_id, l.posted_date])
 
   const valorNum = Number(valor.replace(/\./g, '').replace(',', '.'))
   return (
@@ -603,10 +586,7 @@ function ConferirCartao({ l, busy, onResolver }: {
       )}
       {modo === 'festa' && (
         <>
-          <select value={festa} onChange={(e) => setFesta(e.target.value)} className={campo} aria-label="Festa">
-            <option value="">De qual festa?</option>
-            {festas.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-          </select>
+          <BuscaFesta unitId={l.unit_id} dataRef={l.posted_date} valor={festa} onValor={setFesta} />
           <label className="block">
             <span className="block text-xs text-muted mb-1">Valor da venda (com a taxa da maquininha). Caiu na conta: {brl(Math.abs(l.amount))}</span>
             <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" className={campo} />

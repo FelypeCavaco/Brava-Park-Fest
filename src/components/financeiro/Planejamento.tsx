@@ -16,7 +16,7 @@ import { LegendaAjuda } from '../PeriodoGrafico'
 // para não ter prejuízo) e projeção do caixa dia a dia (migração 089).
 
 function brl(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 function brl2(v: number) {
   return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })

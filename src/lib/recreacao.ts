@@ -11,6 +11,9 @@ export interface Faixa {
   valor: number
   tol: number
   depois: 'avanca' | 'trava'
+  // só na última faixa (sem limite): depois dela o valor continua subindo "mais" reais a cada "cada" minutos
+  cada?: number | null
+  mais?: number | null
 }
 
 export interface RegraRec {
@@ -67,7 +70,7 @@ const faixasPadrao: Faixa[] = [
 ]
 
 export const REGRA_BASE: RegraRec = {
-  nome: '', cobranca: 'saida', modelo: 'faixas', arred: 'min_ini', pausa: true, limite: 0, limiteAcao: 'alertar',
+  nome: '', cobranca: 'saida', modelo: 'faixas', arred: 'seg', pausa: true, limite: 0, limiteAcao: 'alertar',
   valor: 35, incl: 60, tolIncl: 10, depois: 'excedente',
   exc: { modelo: 'faixas', faixas: [{ ate: 15, valor: 8, tol: 0, depois: 'avanca' }, { ate: null, valor: 15, tol: 0, depois: 'avanca' }], B: 15, Vb: 8, tolCada: 0, teto: 0 },
   faixas: faixasPadrao, V0: 25, M0: 30, tol: 5, Vb: 8, B: 15, tolCada: 0, teto: 0,

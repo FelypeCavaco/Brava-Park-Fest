@@ -44,7 +44,7 @@ interface CostItem {
 const MARGEM_ALERTA = 25 // %
 
 function currency(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 export function Packages() {

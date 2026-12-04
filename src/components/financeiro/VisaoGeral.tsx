@@ -27,7 +27,7 @@ interface ContaAtrasada { id: string; descricao: string; valor: number; vencimen
 interface Alerta { nivel: 'alta' | 'media' | 'baixa'; titulo: string; detalhe: string; acao?: { rotulo: string; aba: AbaFinanceiro; sub?: string } }
 
 function brl(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 const dm = (iso: string) => format(parseISO(iso), 'dd/MM')
 

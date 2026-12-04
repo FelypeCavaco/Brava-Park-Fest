@@ -12,7 +12,7 @@ import { openWhatsApp, buildMessage, MESSAGE_TEMPLATES } from '../lib/whatsapp'
 import { SendReviewModal } from '../components/SendReviewModal'
 
 function currency(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 function formatHour(t: string) {

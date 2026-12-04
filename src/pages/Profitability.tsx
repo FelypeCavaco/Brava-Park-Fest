@@ -44,7 +44,7 @@ interface CostItem {
 }
 
 function currency(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 // embutido: dentro do Financeiro (aba Resultado), sem o título próprio.

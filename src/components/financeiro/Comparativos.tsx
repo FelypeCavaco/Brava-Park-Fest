@@ -14,7 +14,7 @@ import type { TipoGrafico } from '../../lib/periodo'
 // do Resultado das festas (finance_month_views), para os números baterem.
 
 function brl(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 const n = (v: unknown) => Number(v ?? 0)
 const nomeMes = (m: string) => format(parseISO(`${m}-01`), "MMMM 'de' yyyy", { locale: ptBR }).replace(/^./, (c) => c.toUpperCase())

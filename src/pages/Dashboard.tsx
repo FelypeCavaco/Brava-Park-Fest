@@ -26,7 +26,7 @@ import { PeriodoGrafico, GraficoSerie, usePeriodo } from '../components/PeriodoG
 const CLOSED_STATUSES = ['confirmada', 'sinal_pago', 'quitada']
 
 function currency(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 // Anima o número subindo de 0 até o valor real quando ele muda — só efeito

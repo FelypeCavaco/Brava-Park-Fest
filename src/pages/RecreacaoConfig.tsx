@@ -290,7 +290,7 @@ function Editor({ r, setR, novo, alterado, salvando, podeEditar, onSalvar, onDes
                   {r.depois === 'excedente' && (
                     <div className="mt-4 space-y-4">
                       <Segmentado valor={r.exc.modelo} onChange={(v) => upExc({ modelo: v })}
-                        opcoes={[['faixas', 'Por faixas', 'o valor da faixa substitui o anterior'], ['blocos', 'Por blocos', 'vai somando a cada bloco']]} />
+                        opcoes={[['faixas', 'Personalizado', 'você define as faixas (e pode terminar aumentando a cada Y min)'], ['blocos', 'Fixo', 'a cada Y min aumenta X reais']]} />
                       {r.exc.modelo === 'faixas' ? (
                         <>
                           <LinhaDoTempo inicio={r.incl} faixas={r.exc.faixas} pago={{ fim: r.incl, valor: r.valor, tol: r.tolIncl }} />
@@ -312,7 +312,7 @@ function Editor({ r, setR, novo, alterado, salvando, podeEditar, onSalvar, onDes
           ) : (
             <Passo n={3} titulo="Como o valor é calculado">
               <Segmentado valor={r.modelo} onChange={(v) => up({ modelo: v })}
-                opcoes={[['faixas', 'Por faixas', 'o tempo total cai numa faixa, e o valor dela é o total'], ['blocos', 'Valor inicial + blocos', 'vai somando a cada bloco de tempo']]} />
+                opcoes={[['faixas', 'Personalizado', 'você define as faixas (e pode terminar aumentando a cada Y min)'], ['blocos', 'Fixo', 'um valor inicial e depois a cada Y min aumenta X reais']]} />
               <div className="mt-4">
                 {r.modelo === 'faixas' ? (
                   <>
@@ -512,7 +512,7 @@ function LinhaDoTempo({ inicio, faixas, pago }: { inicio: number; faixas: Faixa[
   if (pago) segs.push({ de: 0, ate: pago.fim, valor: pago.valor, tol: pago.tol, rot: 'pago na entrada', pago: true })
   let ant = 0
   for (const f of faixas) {
-    segs.push({ de: inicio + ant, ate: f.ate == null ? null : inicio + f.ate, valor: f.valor, tol: f.ate == null ? 0 : f.tol, rot: f.ate == null ? `acima de ${ant} min` : `até ${f.ate} min${pago ? ' a mais' : ''}` })
+    segs.push({ de: inicio + ant, ate: f.ate == null ? null : inicio + f.ate, valor: f.valor, tol: f.ate == null ? 0 : f.tol, rot: f.ate == null ? `acima de ${ant} min${(f.cada ?? 0) > 0 ? ` · +${brl(f.mais ?? 0)} a cada ${f.cada} min` : ''}` : `até ${f.ate} min${pago ? ' a mais' : ''}` })
     if (f.ate != null) ant = f.ate
   }
   const finitos = segs.filter((x) => x.ate != null).map((x) => x.ate as number)
@@ -547,8 +547,8 @@ function EditorFaixas({ faixas, onChange, rotuloTempo }: { faixas: Faixa[]; onCh
     const u = f[f.length - 1]
     if (u && u.ate == null) {
       const ant = f[f.length - 2]?.ate ?? 0
-      f[f.length - 1] = { ...u, ate: ant + 30 }
-      f.push({ ate: null, valor: u.valor, tol: 0, depois: 'avanca' })
+      f[f.length - 1] = { ate: ant + 30, valor: u.valor, tol: u.tol, depois: u.depois }
+      f.push({ ate: null, valor: u.valor, tol: 0, depois: 'avanca', ...(u.cada != null ? { cada: u.cada, mais: u.mais ?? 0 } : {}) })
     } else f.push({ ate: (u?.ate ?? 0) + 30, valor: u?.valor ?? 0, tol: 0, depois: 'avanca' })
     onChange(f)
   }
@@ -556,12 +556,14 @@ function EditorFaixas({ faixas, onChange, rotuloTempo }: { faixas: Faixa[]; onCh
     <div className="space-y-2">
       {faixas.map((f, i) => {
         const ant = i > 0 ? faixas[i - 1].ate : 0
+        const aumenta = f.ate == null && f.cada != null
         return (
-          <div key={i} className="grid grid-cols-2 md:grid-cols-[32px_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] gap-2 items-end rounded-xl border border-line bg-paper/50 p-3">
+          <div key={i} className="space-y-2">
+          <div className="grid grid-cols-2 md:grid-cols-[32px_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] gap-2 items-end rounded-xl border border-line bg-paper/50 p-3">
             <span className="col-span-2 md:col-span-1 w-8 h-8 rounded-lg bg-surface text-purple font-bold text-sm flex items-center justify-center md:self-center">{i + 1}</span>
             <Campo label={f.ate == null ? (i ? `Acima de ${ant ?? '…'} min` : 'Qualquer tempo') : i ? `Acima de ${ant ?? '…'} até` : rotuloTempo}>
               <NumInput value={f.ate} onChange={(v) => set(i, { ate: v })} sufixo="min" disabled={f.ate == null} placeholder="sem limite" />
-              <label className="mt-1 flex items-center gap-1.5 text-[11px] text-muted cursor-pointer"><input type="checkbox" checked={f.ate == null} onChange={(e) => set(i, { ate: e.target.checked ? null : (ant ?? 0) + 30 })} />sem limite</label>
+              <label className="mt-1 flex items-center gap-1.5 text-[11px] text-muted cursor-pointer"><input type="checkbox" checked={f.ate == null} onChange={(e) => set(i, e.target.checked ? { ate: null } : { ate: (ant ?? 0) + 30, cada: null, mais: null })} />sem limite</label>
             </Campo>
             <Campo label="Valor"><NumInput value={f.valor} onChange={(v) => set(i, { valor: v ?? 0 })} prefixo="R$" /></Campo>
             <Campo label="Tolerância"><NumInput value={f.tol} onChange={(v) => set(i, { tol: v ?? 0 })} sufixo="min" disabled={f.ate == null} /></Campo>
@@ -576,6 +578,31 @@ function EditorFaixas({ faixas, onChange, rotuloTempo }: { faixas: Faixa[]; onCh
               <IconeBtn label={`Descer faixa ${i + 1}`} disabled={i === faixas.length - 1} onClick={() => mover(i, 1)}><ArrowDown className="w-4 h-4" /></IconeBtn>
               <IconeBtn label={`Apagar faixa ${i + 1}`} disabled={faixas.length === 1} onClick={() => onChange(faixas.filter((_, k) => k !== i))}><Trash2 className="w-4 h-4" /></IconeBtn>
             </div>
+          </div>
+          {f.ate == null && (
+            <div className={`ml-0 md:ml-10 rounded-xl border p-3 ${aumenta ? 'border-purple/40 bg-purple-light/30' : 'border-dashed border-line'}`}>
+              <label className="flex items-start gap-2 text-sm cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={aumenta} onChange={(e) => set(i, e.target.checked ? { cada: 15, mais: 8 } : { cada: null, mais: null })} />
+                <span>
+                  <b>Depois, o valor continua aumentando</b>
+                  <span className="block text-xs text-muted">A cada tantos minutos, soma mais um tanto. Ex.: depois da última faixa, a cada 15 min aumenta R$ 8.</span>
+                </span>
+              </label>
+              {aumenta && (
+                <>
+                  <div className="grid sm:grid-cols-2 gap-3 mt-3 max-w-md">
+                    <Campo label="A cada"><NumInput value={f.cada ?? null} onChange={(v) => set(i, { cada: v ?? 0 })} sufixo="min" /></Campo>
+                    <Campo label="Aumenta"><NumInput value={f.mais ?? 0} onChange={(v) => set(i, { mais: v ?? 0 })} prefixo="R$" /></Campo>
+                  </div>
+                  {(f.cada ?? 0) > 0 && (
+                    <p className="text-xs text-purple-dark mt-2">
+                      Fica {brl(f.valor)} nos primeiros {f.cada} min {ant ? `depois de ${ant} min` : 'de permanência'}; depois {brl(f.valor + (f.mais ?? 0))}, {brl(f.valor + 2 * (f.mais ?? 0))}, e assim por diante, a cada {f.cada} min.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           </div>
         )
       })}

@@ -47,7 +47,7 @@ interface ItemDetalhe { id: string; categoria: string; descricao: string; detalh
 const SUB_PADRAO: Partial<Record<AbaFinanceiro, string>> = { lancamentos: 'pagar', resultado: 'festas', comparativos: 'tempo' }
 
 function currency(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 const statusLabel: Record<PayableStatus, string> = {

@@ -11,7 +11,7 @@ const CLOSED_STATUSES = ['confirmada', 'sinal_pago', 'quitada']
 const PAID_TRAFFIC_SOURCES = ['instagram', 'facebook', 'google']
 
 function currency(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 export function Marketing() {

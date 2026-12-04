@@ -278,7 +278,7 @@ interface RefundExpense {
 }
 
 function currency(v: number) {
-  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 // Aceita tanto "12,5" quanto "12.5" — o teclado numérico do celular, em

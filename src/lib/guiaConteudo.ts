@@ -59,6 +59,12 @@ export const GUIA_CATEGORIAS: CategoriaGuia[] = [
     "icone": "📦"
   },
   {
+    "id": "recreacao",
+    "nome": "Recreação",
+    "desc": "Crianças, tempo, caixa e relatórios",
+    "icone": "🧒"
+  },
+  {
     "id": "conta",
     "nome": "Sua conta",
     "desc": "Usuários, dados, mensalidade e privacidade",
@@ -140,6 +146,7 @@ export const GUIA: ArtigoGuia[] = [
       "Dê um nome (ex.: Diamante) e escreva a descrição do que está incluso.",
       "Informe o preço padrão. Se o preço muda conforme o dia, preencha também \"Preço seg-qui\" e \"Preço sex-dom\".",
       "Escolha a unidade (ou \"Disponível para qualquer unidade\"), o limite de convidados e a duração em horas.",
+      "Em \"Valor por convidado a mais\", coloque quanto custa cada pessoa acima do limite do pacote. Ele já vem preenchido na hora de vender pessoas a mais na festa (veja \"Convidados a mais na festa\").",
       "Em \"Itens inclusos\", liste o que vai no contrato (ex.: docinhos, salgados, refrigerante, bolo).",
       "Em \"Pratos quentes inclusos\", diga quantos pratos quentes a família escolhe no portal (0 = só coquetel).",
       "Se o preço vale só por um período, preencha \"Vale para festas a partir de\" e \"até\". Salve.",
@@ -148,7 +155,8 @@ export const GUIA: ArtigoGuia[] = [
     "dicas": [
       "Marque \"É um prato quente adicional\" no item extra que dá direito a escolher mais um prato no portal.",
       "Na \"Ficha técnica de custo\" do pacote você lança quanto ele custa para a casa. Isso alimenta o lucro por festa.",
-      "Mudar o preço do pacote não altera festas já cadastradas."
+      "Mudar o preço do pacote não altera festas já cadastradas.",
+      "Os valores aparecem sempre com os centavos exatos, sem arredondar."
     ],
     "video": true,
     "telas": [
@@ -307,7 +315,8 @@ export const GUIA: ArtigoGuia[] = [
       "Em \"Cardápio\", \"Lista de convidados\" e \"Música\", veja o que a família escolheu no portal.",
       "Use \"Abrir como o cliente vê\" para ver o portal exatamente como a família vê.",
       "Em \"O que o cliente fez no portal\", veja o histórico de tudo que a família mexeu.",
-      "Em \"Contato com o cliente (WhatsApp)\", envie mensagens prontas: confirmar festa, lembrete, localização, lembrete de pagamento."
+      "Em \"Contato com o cliente (WhatsApp)\", envie mensagens prontas: confirmar festa, lembrete, localização, lembrete de pagamento.",
+      "Em \"Convidados a mais\" (aba Financeiro), venda ou cobre as pessoas acima do plano. Em \"Vendas no bar\", lance o que foi vendido durante a festa. Os dois têm artigo próprio aqui no Guia."
     ],
     "dicas": [
       "Toda alteração fica registrada com quem mudou e quando.",
@@ -339,6 +348,52 @@ export const GUIA: ArtigoGuia[] = [
       "Comprovantes enviados pelo portal aparecem aqui, em \"Comprovantes enviados pelo portal\" (veja o artigo \"Conferir um comprovante\")."
     ],
     "video": true
+  },
+  {
+    "id": "convidados-a-mais",
+    "cat": "festas",
+    "plano": "todos",
+    "onde": "Central da festa → aba Financeiro → Convidados a mais",
+    "titulo": "Convidados a mais na festa",
+    "resumo": "Vender pessoas a mais antes da festa, ou cobrar quem passou do plano, sem lançar duas vezes.",
+    "passos": [
+      "Abra a Central da festa e a aba \"Financeiro\". O quadro \"Convidados a mais\" fica no topo.",
+      "Ele mostra três números: quantas pessoas estão no plano, quantas já foram vendidas a mais e quantas chegaram (pelo check-in).",
+      "Antes da festa, o cliente avisou que vai levar mais gente? Clique em \"Vender pessoas a mais\".",
+      "Escolha a quantidade (com os botões − e +). O valor por pessoa já vem do pacote e pode ser mudado. O total aparece na hora.",
+      "Escolha \"Somar no saldo da festa\" (o cliente paga depois) ou \"Já recebi agora\" e a forma de pagamento. Clique em Lançar.",
+      "Pronto: o valor entra no total e no saldo da festa, e a lista de convidados do portal passa a aceitar esses nomes.",
+      "Depois da festa, se o check-in mostrar mais gente do que o plano mais o que foi vendido, o sistema avisa no topo da festa e na lista de convidados. Clique em \"Cobrar\".",
+      "Para fechar a conta, use \"Receber agora\" e escolha a forma. O pagamento entra na festa e no Financeiro, explicado (ex.: \"5 convidados a mais × R$ 35,00\")."
+    ],
+    "dicas": [
+      "Cada festa tem uma cobrança só. Vender mais depois apenas corrige o número: nunca soma duas vezes.",
+      "\"Receber agora\" cobra só o que ainda falta. Se vendeu 5, recebeu e depois passou para 7, ele cobra só os 2 de diferença.",
+      "Não dá para diminuir nem tirar uma cobrança que já foi paga. Apague antes o pagamento, na aba Financeiro.",
+      "Quem lança a cobrança precisa da permissão de itens extras; quem recebe, da permissão de pagamentos."
+    ]
+  },
+  {
+    "id": "vendas-bar",
+    "cat": "festas",
+    "plano": "todos",
+    "onde": "Central da festa → aba Financeiro → Vendas no bar",
+    "titulo": "Vendas no bar da festa",
+    "resumo": "Lançar as bebidas vendidas durante a festa, com baixa no estoque e o lucro do bar.",
+    "passos": [
+      "Na Central da festa, aba \"Financeiro\", abra \"Vendas no bar\" e clique em \"Nova venda\".",
+      "Escolha as bebidas do estoque e a quantidade. O preço de venda vem do cadastro do item. Para algo fora do estoque, use o item avulso.",
+      "Escolha quem paga: \"Na hora\" (e a forma de pagamento) ou \"Na conta do dono da festa\".",
+      "Pago na hora: o valor entra no Financeiro como \"Vendas no bar\", na mesma hora.",
+      "Na conta do dono: o valor soma no total da festa. Se o dono já pagou agora, marque \"O dono da festa já pagou estas bebidas agora\" e a forma: a festa continua quitada.",
+      "Se ele paga só depois, use \"Lançar pagamento\" (marcar como paga) na venda. O pagamento entra na festa e ela volta a ficar quitada.",
+      "O estoque baixa sozinho e o lucro do bar entra no lucro da festa.",
+      "Lançou errado? Clique em \"Cancelar venda\", escreva o motivo: o estoque volta e o pagamento é desfeito."
+    ],
+    "dicas": [
+      "Cadastre o \"Preço de venda\" no item do estoque para o valor já vir pronto na venda.",
+      "Vendas no cartão do bar aparecem como sugestão quando você confere o extrato do banco (veja \"Extrato do banco: enviar e conferir\")."
+    ]
   },
   {
     "id": "checklist",
@@ -528,11 +583,13 @@ export const GUIA: ArtigoGuia[] = [
       "O portal mostra quantos já foram adicionados e quantas vagas sobram, conforme o pacote.",
       "Ela pode mudar a lista até o prazo da unidade.",
       "No dia da festa, a portaria usa a lista para o check-in, marcando quem chegou.",
-      "Quem chegou sem estar na lista pode ser sinalizado (\"chegou sem estar na lista\")."
+      "Quem chegou sem estar na lista pode ser sinalizado (\"chegou sem estar na lista\").",
+      "Na Central da festa, a equipe também pode colar a lista inteira (um nome embaixo do outro) em \"Colar a lista de convidados\": o sistema já lança cada nome."
     ],
     "dicas": [
       "A idade a partir da qual a criança conta como convidado é uma regra da unidade.",
-      "Use \"Ordem alfabética\" para achar os nomes mais rápido na portaria."
+      "Use \"Ordem alfabética\" para achar os nomes mais rápido na portaria.",
+      "Vendeu pessoas a mais para a festa? A lista do portal passa a aceitar esses nomes na hora (veja \"Convidados a mais na festa\")."
     ],
     "video": true
   },
@@ -790,7 +847,8 @@ export const GUIA: ArtigoGuia[] = [
     ],
     "dicas": [
       "O sistema avisa se existe um lançamento parecido (até 5 dias de diferença). Confira se não é o mesmo.",
-      "Compra de estoque? Use Estoque → Entrada de compra: assim o estoque e a conta saem juntos."
+      "Compra de estoque? Use Estoque → Entrada de compra: assim o estoque e a conta saem juntos.",
+      "Lançamentos que você vê no extrato do banco podem virar despesa fixa na hora, sem digitar de novo (veja \"Extrato do banco: enviar e conferir\")."
     ],
     "video": true
   },
@@ -809,6 +867,25 @@ export const GUIA: ArtigoGuia[] = [
     ],
     "dicas": [
       "Tipos de entrada comuns: aluguel do espaço, venda avulsa, reembolso, rendimento da conta."
+    ]
+  },
+  {
+    "id": "contas-futuras",
+    "cat": "financeiro",
+    "plano": "todos",
+    "onde": "Financeiro → Lançamentos → Contas futuras",
+    "titulo": "Contas futuras",
+    "resumo": "Tudo o que ainda vai sair nos próximos dias, num lugar só.",
+    "passos": [
+      "Abra Financeiro → Lançamentos → \"Contas futuras\".",
+      "Escolha o período: 30, 60, 90 ou 180 dias.",
+      "No topo, veja o total previsto a sair e a divisão: custos das festas, despesas fixas (lançadas e ainda não lançadas) e outras contas já lançadas.",
+      "Use o filtro para ver só um tipo. Cada linha mostra o que é, quanto e quando.",
+      "Para pagar uma conta já lançada, use o botão que leva para \"Contas a pagar\"."
+    ],
+    "dicas": [
+      "As despesas fixas \"ainda não lançadas\" são previsão: o sistema as lança sozinho perto do vencimento.",
+      "Serve para planejar o caixa do mês antes de as contas chegarem."
     ]
   },
   {
@@ -833,6 +910,38 @@ export const GUIA: ArtigoGuia[] = [
     ]
   },
   {
+    "id": "extrato-banco",
+    "cat": "financeiro",
+    "plano": "todos",
+    "onde": "Financeiro → Extrato do banco",
+    "titulo": "Extrato do banco: enviar e conferir",
+    "resumo": "Envie o extrato do banco e o sistema identifica o que já está lançado, o que falta e o que pode estar repetido. Nada é lançado sem você confirmar.",
+    "passos": [
+      "Abra Financeiro → Extrato do banco e escolha a unidade.",
+      "Envie o arquivo do extrato: OFX, planilha ou PDF. Se o PDF tiver senha, o sistema pede.",
+      "O sistema lê o arquivo e mostra cada movimento. Ainda não lançou nada.",
+      "Em cada movimento aparece \"O sistema decidiu: ...\" (por exemplo, lançar como pagamento de uma festa, ou só conferir uma conta que já existia). Confirme um por um, ou use \"Ver e confirmar de uma vez\".",
+      "Quer outra coisa? Use \"É outra coisa\" ou o lápis. Dá para corrigir data, valor, descrição e se é entrada ou saída. Depois de corrigir, o sistema confere de novo e mostra a nova decisão.",
+      "Entrada de pagamento de festa: escolha \"Pagamento de festa\" e pesquise a festa pelo nome do cliente, do aniversariante ou pela data. Cada festa mostra quanto falta pagar.",
+      "Saída: escolha \"Despesa\" para usar as mesmas categorias do lançamento manual (dá para criar uma categoria nova ali mesmo), fornecedor e descrição. Marque \"Só registrar\" se o valor já está nos custos das festas.",
+      "Despesa que se repete? Marque \"Repete todo mês\" e o dia do vencimento: ela vira despesa fixa e o sistema lança as próximas sozinho. No extrato do mês seguinte, ele dá baixa nessa conta (e acerta o valor se mudou).",
+      "Entrada que não é de festa: escolha \"Outra receita\" e o tipo de entrada.",
+      "Aviso \"Pode ser repetido\": o sistema achou algo parecido já lançado (pagamento de festa, despesa, compra de estoque, custo de festa). Escolha \"É o mesmo\" (não lança de novo) ou \"São diferentes\" (lança).",
+      "Depósito de venda no cartão: o banco deposita sem a taxa e às vezes parcelado. Marque se já foi lançado na festa ou no bar, se é de festa e não foi lançado, ou se não é de festa.",
+      "Marque \"Fazer igual da próxima vez\" para o sistema aprender a descrição. As regras aprendidas ficam no fim da página e podem ser apagadas.",
+      "Clique em \"Lançar\". O que ficar pendente vai para \"Para resolver\", para decidir depois."
+    ],
+    "dicas": [
+      "Enviar o mesmo arquivo de novo não duplica nada: movimentos já enviados são reconhecidos.",
+      "A lixeira tira um movimento só daquela conferência. \"Não lançar\" avisa o sistema para nunca mais sugerir aquele movimento.",
+      "Lançou algo errado? Em \"Desfazer\", o lançamento criado é apagado e a conta volta a \"em aberto\". Se o movimento tinha criado uma despesa fixa, ela também é apagada.",
+      "Compra de estoque já lançada em Estoque → Entrada de compra aparece como possível repetido: confira antes de lançar."
+    ],
+    "telas": [
+      "/extrato-banco"
+    ]
+  },
+  {
     "id": "resultado-mes",
     "cat": "financeiro",
     "plano": "todos",
@@ -843,10 +952,12 @@ export const GUIA: ArtigoGuia[] = [
       "No Financeiro, abra a aba \"Resultado\".",
       "Escolha o mês.",
       "Veja o resultado em destaque (lucro ou prejuízo) e a explicação.",
-      "Clique numa linha para abrir os lançamentos que formam aquele número."
+      "Clique numa linha para abrir os lançamentos que formam aquele número.",
+      "No aviso roxo no topo, clique em \"Resultado das festas\" para ver o resultado por festa realizada, em vez de pela data do pagamento."
     ],
     "dicas": [
-      "Os custos das festas contam pela data da festa; as contas, pela data em que foram pagas."
+      "Os custos das festas contam pela data da festa; as contas, pela data em que foram pagas.",
+      "Este resultado conta pela data em que o dinheiro entrou e saiu. O \"Resultado das festas\" conta pela data de cada festa. Os dois estão certos: respondem a perguntas diferentes."
     ],
     "telas": [
       "/resultado-do-mes"
@@ -1088,7 +1199,8 @@ export const GUIA: ArtigoGuia[] = [
       "Profissional (1 unidade, até 10 usuários): tudo do Essencial, propostas, comissões, escalas, estoque, acertos entre unidades e lucro por festa.",
       "Master (2 unidades, usuários ilimitados): tudo do Profissional, satisfação e pedido de avaliação, reativação, marketing, planejamento, comparativos, relatório e suporte prioritário.",
       "Cada unidade a mais custa R$ 49,90 por mês, em qualquer plano.",
-      "Para trocar de plano, fale com o Festou. Subir vale na hora; descer vale no mês seguinte. Os seus dados nunca são apagados na troca."
+      "Para trocar de plano, fale com o Festou. Subir vale na hora; descer vale no mês seguinte. Os seus dados nunca são apagados na troca.",
+      "Recreação (controle de tempo e valor das crianças) é vendida à parte: R$ 109,90 por mês sozinha, ou R$ 89,90 a mais junto com qualquer plano de festas. Unidade a mais da recreação também custa R$ 49,90 por mês."
     ],
     "dicas": [
       "Uma função que não faz parte do seu plano não aparece no menu."
@@ -1160,6 +1272,293 @@ export const GUIA: ArtigoGuia[] = [
       "Você pode exportar todos os dados quando quiser."
     ],
     "dicas": []
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "O tempo e o valor são sempre os do sistema, não os do aparelho de quem está usando.",
+      "Quem liga e desliga as funções (código, foto, QR, sem internet, CPF obrigatório...) é o Festou, na implantação. Veja o que está ligado em Planos e configuração → Funções ligadas.",
+      "Recreação é vendida à parte do sistema de festas. Se ela não aparece no menu, fale com o Festou."
+    ],
+    "id": "rec-visao",
+    "onde": "Recreação",
+    "titulo": "Recreação: como funciona do começo ao fim",
+    "resumo": "Controle de entrada, tempo, valor e saída das crianças, com caixa do dia e relatórios.",
+    "passos": [
+      "Primeiro, configure os planos de cobrança em Recreação → Planos e configuração (veja \"Planos de cobrança\").",
+      "Cadastre as famílias em Recreação → Famílias (ou deixe o responsável se cadastrar pelo celular).",
+      "Abra o caixa do dia em Recreação → Caixa, com o troco.",
+      "Dê entrada nas crianças em Recreação → Painel ao vivo → \"Nova entrada\". O responsável recebe um código de retirada e o link para acompanhar.",
+      "Acompanhe tudo no Painel ao vivo: cada criança tem cronômetro e valor, e a cor avisa quem está perto de mudar de valor.",
+      "Na saída, digite o código (ou leia o QR). O sistema calcula a conta, você recebe e a criança sai.",
+      "No fim do dia, feche o caixa e veja os relatórios."
+    ],
+    "telas": [
+      "/recreacao"
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "O preço combinado na entrada fica guardado em cada visita: mudar o plano depois não muda a conta de quem já está dentro.",
+      "A frase em \"Como a equipe vai ver\" mostra, em palavras, exatamente como o plano cobra. Leia antes de salvar.",
+      "Todos os valores aparecem com centavos exatos, sem arredondar.",
+      "Planos antigos continuam cobrando como antes: o \"continua aumentando\" só vale onde você marcar."
+    ],
+    "id": "rec-planos",
+    "onde": "Recreação → Planos e configuração → Planos de cobrança",
+    "titulo": "Planos de cobrança (tempo e valor)",
+    "resumo": "Como a casa cobra o tempo das crianças: valor por faixas, valor fixo que aumenta a cada Y minutos, ou uma mistura dos dois.",
+    "passos": [
+      "Abra Recreação → Planos e configuração → \"Novo plano\". Escolha um modelo pronto (Hora fechada, Faixas de tempo, Meia hora + blocos ou Diária) e mude o que quiser.",
+      "Dê um nome ao plano.",
+      "Escolha quando o responsável paga: \"Na entrada\" (paga o tempo antes de brincar; se passar, o excedente é cobrado na saída) ou \"Na saída\" (paga pelo tempo que a criança ficou).",
+      "Escolha como o valor é calculado: \"Personalizado\" (você define as faixas de tempo e o valor de cada uma) ou \"Fixo\" (um valor inicial e, a cada Y minutos, aumenta X reais).",
+      "No Personalizado, em cada faixa informe até quantos minutos ela vai, o valor, a tolerância e o que acontece depois (próxima faixa ou trava o preço). A última faixa pode ser \"sem limite\".",
+      "Quer misturar? Na última faixa, marque \"Depois, o valor continua aumentando\" e informe \"a cada Y min, aumenta R$ X\". Ex.: até 30 min R$ 25, até 60 min R$ 35 e, acima de 60 min, R$ 43 aumentando R$ 8 a cada 15 min.",
+      "Em \"Mais opções\", escolha o arredondamento do tempo, se pode pausar e o limite de permanência. Plano novo conta o tempo exato, em segundos.",
+      "Use \"Teste o plano\": arraste o tempo e veja a conta e a explicação passo a passo. Em \"Teste dos limites\", confira o valor 1 segundo antes e depois de cada virada de faixa.",
+      "Salve. Cada plano guarda a versão e quem mudou."
+    ],
+    "telas": [
+      "/recreacao/configuracao"
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "Os itens do balcão entram na conta da criança na saída.",
+      "Quem pode mudar planos, regras e itens depende das permissões do perfil."
+    ],
+    "id": "rec-regras",
+    "onde": "Recreação → Planos e configuração → Regras e termo / Itens do balcão",
+    "titulo": "Regras da casa, termo e itens do balcão",
+    "resumo": "Lotação, idades, impressora, o termo de responsabilidade e os itens vendidos no balcão.",
+    "passos": [
+      "Em \"Regras e termo\", informe a lotação máxima (cheio, o sistema não deixa dar entrada), quantos minutos antes de mudar o valor o cartão da criança fica amarelo, e a idade mínima e máxima.",
+      "Escolha a impressora (cupom de 58 mm, 80 mm ou folha A4) e se o termo de responsabilidade é impresso na entrada, para o responsável assinar e a casa guardar.",
+      "Escreva o texto do termo. É ele que o responsável aceita no cadastro, e o texto aceito fica guardado com a data.",
+      "Em \"Itens do balcão\", cadastre o que se vende (água, meia antiderrapante...) com nome e preço. \"Parar de vender\" tira o item sem apagar o histórico.",
+      "Em \"Funções ligadas\", veja o que está ligado na sua casa. Só o Festou altera essa parte."
+    ],
+    "telas": [
+      "/recreacao/configuracao"
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "Não dá para cadastrar o mesmo CPF duas vezes.",
+      "Clicar no nome de uma família nos relatórios abre a ficha completa dela, com visitas, gasto e histórico.",
+      "A foto também pode ser tirada na hora da entrada, se a criança ainda não tiver (veja \"Dar entrada nas crianças\")."
+    ],
+    "id": "rec-familias",
+    "onde": "Recreação → Famílias",
+    "titulo": "Famílias e cadastro das crianças",
+    "resumo": "O cadastro do responsável, das crianças e de quem pode buscar. Pelo CPF, a família aparece inteira.",
+    "passos": [
+      "Abra Recreação → Famílias e clique em \"Nova família\". Para achar uma família, busque por CPF, telefone ou nome do responsável ou da criança.",
+      "Preencha o responsável: nome, WhatsApp, CPF e e-mail. O CPF é opcional (a casa pode exigir, se o Festou ligar essa função), para atender quem não tem CPF, como estrangeiros.",
+      "No WhatsApp, o Brasil (+55) já vem escolhido. Para outro país, troque na lista ao lado do número: o botão de WhatsApp usa o código certo.",
+      "Cadastre cada criança: nome, data de nascimento, alergias e cuidados (aparecem em vermelho no painel) e a foto. Ao tocar na foto, a câmera abre na hora.",
+      "Em \"Quem mais pode buscar\", coloque nome, documento e parentesco de quem pode retirar a criança.",
+      "Marque o aceite do termo de responsabilidade (e a autorização de imagem, se for o caso) e salve.",
+      "Se o sistema avisar \"Este CPF já é de ...\", a família já existe. Se avisar \"Pode ser a família de ...\", confira antes de criar outra. Cadastrou duas vezes? Use \"Juntar cadastros\"."
+    ],
+    "telas": [
+      "/recreacao/familias"
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "O sistema avisa se o cadastro parece ser de uma família que já existe.",
+      "O QR foi parar em mãos erradas? Use \"Trocar o QR\": o antigo deixa de funcionar e você imprime o novo."
+    ],
+    "id": "rec-autocadastro",
+    "onde": "Recreação → Famílias → QR de autocadastro",
+    "titulo": "Cadastro pelo celular do responsável (QR)",
+    "resumo": "O responsável lê um QR, preenche os dados no próprio celular e a recepção só confere.",
+    "passos": [
+      "O Festou liga a função \"Autocadastro por QR\" para a sua casa.",
+      "Em Recreação → Famílias, clique em \"QR de autocadastro\". Imprima o QR e deixe na recepção, ou copie o link.",
+      "O responsável lê o QR com a câmera do celular, preenche os dados, as crianças e quem pode buscar, e aceita o termo.",
+      "Em Famílias, a caixa \"Cadastros recebidos pelo celular\" mostra o que chegou. Confira os dados e clique em \"Aprovar cadastro\". Se algo estiver errado, corrija antes de aprovar ou recuse.",
+      "Só depois de aprovado a família passa a existir e pode dar entrada."
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "Sem o aceite do termo de responsabilidade não dá para dar entrada.",
+      "Com a função ligada, só dá entrada com o caixa aberto.",
+      "Sem internet? Se a função estiver ligada, a entrada fica guardada no aparelho e é enviada sozinha quando o sinal voltar (veja \"Sem internet, fotos e segurança\")."
+    ],
+    "id": "rec-entrada",
+    "onde": "Recreação → Painel ao vivo → Nova entrada",
+    "titulo": "Dar entrada nas crianças",
+    "resumo": "Escolher a família, quem entra, o plano e o pagamento. Sai o código de retirada.",
+    "passos": [
+      "Abra Recreação → Painel ao vivo e clique em \"Nova entrada\". Escolha a unidade, se houver mais de uma.",
+      "Procure a família pelo CPF, telefone ou nome. Com o CPF completo, ela já abre sozinha. Se não existir, clique em \"Família nova\".",
+      "Marque quem vai entrar. Uma criança fora da idade da casa é avisada, e quem já está dentro não pode ser marcada de novo.",
+      "Escolha o plano de cada criança e, se usar, o número da pulseira.",
+      "Se a casa pede foto e a criança ainda não tem, toque no quadrinho da câmera e tire a foto ali mesmo: ela fica salva no cadastro.",
+      "Plano pago na entrada: escolha a forma (Pix, débito, crédito ou dinheiro). Para pagar em duas ou mais formas, clique em \"Dividir em 2 formas\": a soma precisa fechar o valor.",
+      "O gerente pode marcar \"Exceção: cobrar tudo na saída\", com o motivo.",
+      "Clique em \"Dar entrada\". Aparecem o código de retirada, o QR e a mensagem pronta para o WhatsApp do responsável, com o link para acompanhar.",
+      "Se a casa usa impressora, imprima a via de entrada (e o termo, se estiver configurado)."
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "Quem tem permissão pode cancelar uma entrada pelo botão \"...\", escrevendo o motivo.",
+      "O painel atualiza sozinho. A hora e o tempo são os do servidor."
+    ],
+    "id": "rec-painel",
+    "onde": "Recreação → Painel ao vivo",
+    "titulo": "Painel ao vivo",
+    "resumo": "Todas as crianças que estão dentro, com tempo e valor ao vivo.",
+    "passos": [
+      "Cada criança tem um cartão com o cronômetro e o valor até agora. As crianças com alergia ou cuidado aparecem em vermelho.",
+      "O cartão fica amarelo quando falta pouco para mudar de valor e vermelho quando passou do combinado.",
+      "Use os filtros: Todos, Perto de mudar, Cobrando a mais e Alergia ou cuidado. A busca acha por criança, responsável ou pulseira.",
+      "Em cada cartão: \"Saída\" (dar a saída), \"Avisar\" (WhatsApp para o responsável), \"Pausar\" (se o plano permitir), \"Estender\" (mais tempo) e \"Ocorrência\" (registrar o que aconteceu).",
+      "\"Reenviar link\" manda de novo o link e o código para o responsável, caso ele tenha perdido a mensagem.",
+      "No topo, digite o código de retirada ou toque em \"Ler QR\" para ler com a câmera e ir direto para a saída."
+    ],
+    "telas": [
+      "/recreacao"
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "Sem o código, só o gerente libera a saída.",
+      "Cada saída fica registrada com quem fez, a hora e o valor.",
+      "Se a criança já saiu e o dinheiro precisa ser devolvido, veja \"Caixa da recreação\" (estorno)."
+    ],
+    "id": "rec-saida",
+    "onde": "Recreação → Painel ao vivo → Saída",
+    "titulo": "Saída e conta da criança",
+    "resumo": "O sistema calcula a conta, o responsável paga e a criança sai com o código certo.",
+    "passos": [
+      "Digite o código de retirada, leia o QR ou clique em \"Saída\" no cartão da criança.",
+      "Confira quem está buscando: o responsável ou alguém da lista de quem pode retirar.",
+      "Se houve ocorrência, o responsável confirma que está ciente.",
+      "Veja a conta: o tempo cobrado, o valor do plano, o excedente e a explicação. Se a criança consumiu algo do balcão, toque no item para somar.",
+      "Quem tem permissão pode dar desconto ou acréscimo, em R$ ou em %, sempre com o motivo.",
+      "Escolha a forma de pagamento. Para pagar em mais de uma forma (até 4), divida o valor: a soma precisa fechar.",
+      "Confirme a saída. Se a casa usa impressora, imprima o comprovante com horário, tempo e valor."
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "A página não mostra CPF, telefone, alergias nem foto.",
+      "Cada vez que o código é reenviado, o registro fica guardado."
+    ],
+    "id": "rec-responsavel",
+    "onde": "Link enviado no WhatsApp do responsável",
+    "titulo": "Página do responsável no celular",
+    "resumo": "O responsável acompanha o tempo e o valor pelo celular, sem aplicativo, e mostra o QR na retirada.",
+    "passos": [
+      "Ao dar entrada, o responsável recebe no WhatsApp um link.",
+      "Ao abrir, ele vê o tempo, o valor até agora, o código e o QR para retirar a criança.",
+      "Com as funções ligadas, ele pode tocar em \"Estou chegando\" (a recepção é avisada) ou \"Pedir mais tempo\".",
+      "Perdeu a mensagem? Na recepção, use \"Reenviar link\" no cartão da criança."
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "O que entrou na recreação vai para o Financeiro sozinho.",
+      "Se a função estiver ligada, só dá entrada com o caixa aberto, e o sistema lembra de fechar antes do fim do expediente.",
+      "O estorno precisa de permissão própria."
+    ],
+    "id": "rec-caixa",
+    "onde": "Recreação → Caixa",
+    "titulo": "Caixa da recreação",
+    "resumo": "Abrir o caixa com troco, registrar retiradas, trocar de atendente, estornar e fechar com conferência.",
+    "passos": [
+      "Abra Recreação → Caixa e clique em \"Abrir caixa\", informando o troco.",
+      "Durante o dia, use \"Retirada ou reforço\" para tirar ou colocar dinheiro, sempre com o motivo.",
+      "Trocou o atendente? Use \"Trocar de atendente\" sem fechar o caixa (se a função estiver ligada, conte o dinheiro da gaveta na troca).",
+      "Devolver dinheiro de uma criança que já saiu: use \"Estornar\", escolha a visita, o valor (total ou parcial) e o motivo. O valor sai do caixa aberto.",
+      "No fim do dia, clique em \"Fechar o caixa\". No fechamento \"cego\", o atendente conta o dinheiro antes de ver o esperado.",
+      "Se houver diferença, ela só fecha com uma explicação. O relatório do dia fica guardado.",
+      "Em \"Histórico\", veja os caixas anteriores."
+    ],
+    "telas": [
+      "/recreacao/caixa"
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "Cancelamentos e descontos aparecem com o motivo e quem fez.",
+      "Os valores aparecem com centavos exatos."
+    ],
+    "id": "rec-relatorios",
+    "onde": "Recreação → Relatórios",
+    "titulo": "Relatórios da recreação",
+    "resumo": "Movimento, dinheiro e horários de pico, e quem chamar de volta.",
+    "passos": [
+      "Abra Recreação → Relatórios e escolha o período: Hoje, Ontem, Últimos 7 dias, Este mês, Mês passado ou datas à sua escolha.",
+      "No topo: recebido, entradas, tempo médio e descontos.",
+      "Veja as entradas por dia e por horário (o pico fica destacado), o faturamento por plano e por forma de pagamento, e o total por atendente.",
+      "Em \"Caixas do período\", veja quem abriu cada caixa e como ele fechou.",
+      "\"Copiar resumo\" copia os números principais para mandar por mensagem.",
+      "Mais abaixo, os relatórios que ajudam a vender: crianças e famílias que mais vêm, dias da semana e faixas de idade, itens do balcão mais vendidos, ocorrências por tipo e as famílias que não voltam há mais de 30 dias, com botão para chamar no WhatsApp.",
+      "Clique no nome de uma família para abrir a ficha completa dela."
+    ],
+    "telas": [
+      "/recreacao/relatorios"
+    ]
+  },
+  {
+    "cat": "recreacao",
+    "plano": "todos",
+    "modulo": "recreacao",
+    "dicas": [
+      "Se a foto for obrigatória e não houver internet, a entrada daquela criança precisa esperar o sinal. Peça ao Festou para deixar a foto opcional, se preferir.",
+      "A página do responsável não mostra CPF, telefone, alergias nem foto.",
+      "Dados de crianças e famílias seguem a LGPD (veja \"Termos de Uso, privacidade e LGPD\")."
+    ],
+    "id": "rec-seguranca",
+    "onde": "Recreação (funções ligadas)",
+    "titulo": "Sem internet, fotos e segurança dos dados",
+    "resumo": "O que acontece quando a internet cai, como as fotos são guardadas e o cuidado com os dados das crianças.",
+    "passos": [
+      "Sem internet (função ligada): a entrada fica guardada no aparelho, com a hora certa e o código, e é enviada sozinha quando o sinal volta. O link do WhatsApp só abre depois do envio.",
+      "Não limpe os dados do navegador enquanto houver entradas esperando para serem enviadas.",
+      "Foto da criança: a casa escolhe entre não tirar, tirar uma vez no cadastro ou tirar a cada entrada. Pode ser obrigatória ou opcional.",
+      "A foto de cada entrada é apagada conforme a regra da casa: depois de alguns dias, logo que a criança sai, ou nunca.",
+      "A foto do cadastro não é apagada pela rotina de limpeza."
+    ]
   }
 ]
 

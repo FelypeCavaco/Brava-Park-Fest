@@ -41,6 +41,7 @@ import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../lib/AuthContext'
 import { useModulo } from '../lib/useModulo'
 import { useUndo } from '../lib/UndoContext'
+import { useUnit } from '../lib/UnitContext'
 import { SendReviewModal } from '../components/SendReviewModal'
 import { VendasBar, type TotaisBar } from '../components/VendasBar'
 import { ConvidadosAMais } from '../components/ConvidadosAMais'
@@ -311,6 +312,7 @@ export function FestaDetalhe() {
   const { session, can, profile } = useAuth()
   const currentUserName = profile?.name ?? session?.user?.email ?? 'Equipe'
   const { scheduleDelete } = useUndo()
+  const { units, unitDbIds } = useUnit()
 
   const [festa, setFesta] = useState<FestaDetalhada | null>(null)
   const [loading, setLoading] = useState(true)
@@ -492,6 +494,12 @@ export function FestaDetalhe() {
   const [editDescontoTipo, setEditDescontoTipo] = useState<DiscountType | ''>('')
   const [editDescontoValor, setEditDescontoValor] = useState('')
   const [editCortesia, setEditCortesia] = useState('')
+  // troca de unidade: para qual unidade vai e o que fazer com o pacote
+  const [editUnitId, setEditUnitId] = useState('')
+  const [editPkgModo, setEditPkgModo] = useState<'manter' | 'trocar'>('manter')
+  const [editPkgId, setEditPkgId] = useState('')
+  const [pacotesDestino, setPacotesDestino] = useState<(PackageOption & { unit_id: string | null })[] | null>(null)
+  const [pacoteAtualGeral, setPacoteAtualGeral] = useState<boolean | null>(null) // o pacote atual vale para todas as unidades?
   const [editChildName, setEditChildName] = useState('')
   const [editChildAge, setEditChildAge] = useState('')
   const [editKids, setEditKids] = useState<{ id: string; name: string; age: string }[]>([])
@@ -2036,18 +2044,95 @@ export function FestaDetalhe() {
     setEditChildName(festa.childName ?? '')
     setEditChildAge(festa.childAge != null ? String(festa.childAge) : '')
     setEditKids(birthdayKids.map((k) => ({ id: k.id, name: k.name, age: k.age != null ? String(k.age) : '' })))
+    setEditUnitId(festa.unitId)
+    setEditPkgModo('manter')
+    setEditPkgId('')
+    setPacotesDestino(null)
+    setPacoteAtualGeral(null)
+    if (festa.packageId) {
+      supabase.from('packages').select('unit_id').eq('id', festa.packageId).maybeSingle()
+        .then(({ data }) => setPacoteAtualGeral(data ? data.unit_id == null : null))
+    }
     setShowEditDados(true)
+  }
+
+  // Unidades que a festa pode ir (todas as da casa) e os nomes.
+  const nomeUnidadeDb = (unitId: string) => {
+    const slug = Object.keys(unitDbIds).find((s) => unitDbIds[s].unitId === unitId)
+    return units.find((u) => u.id === slug)?.name ?? ''
+  }
+  const unidadesDb = Object.entries(unitDbIds).map(([slug, d]) => ({ id: d.unitId, nome: units.find((u) => u.id === slug)?.name ?? slug }))
+  const trocandoUnidade = !!festa && !!editUnitId && editUnitId !== festa.unitId
+
+  async function escolherUnidadeEdit(unitId: string) {
+    if (!festa) return
+    setEditUnitId(unitId)
+    setEditPkgId('')
+    setPacotesDestino(null)
+    // volta para a unidade de antes: desfaz a troca de pacote
+    if (unitId === festa.unitId) {
+      setEditPkgModo('manter')
+      setEditValorTotal(String(festa.valorTotal))
+      setEditConvidados(String(festa.convidados))
+      return
+    }
+    // pacote atual só da unidade antiga: precisa escolher um da nova
+    setEditPkgModo(pacoteAtualGeral === true ? 'manter' : 'trocar')
+    if (pacoteAtualGeral !== true) { setEditValorTotal(String(festa.valorTotal)); setEditConvidados(String(festa.convidados)) }
+    const { data } = await supabase.from('packages')
+      .select('id, name, base_price, weekday_price, weekend_price, guest_limit, valid_from, valid_until, active, unit_id')
+      .or(`unit_id.is.null,unit_id.eq.${unitId}`).order('name')
+    setPacotesDestino((data ?? []).filter((p) => p.active && packageValidOn(p, editData || festa.eventDateIso)).map((p) => ({
+      id: p.id, name: p.name, base_price: Number(p.base_price),
+      weekday_price: p.weekday_price != null ? Number(p.weekday_price) : null,
+      weekend_price: p.weekend_price != null ? Number(p.weekend_price) : null,
+      guest_limit: p.guest_limit, unit_id: p.unit_id,
+    })).sort(comparePackageNames))
+  }
+
+  // Escolheu o pacote da nova unidade: o valor total e os convidados já se ajustam (dá para mexer depois).
+  function escolherPacoteDestino(pkgId: string) {
+    if (!festa) return
+    setEditPkgId(pkgId)
+    const novo = pacotesDestino?.find((p) => p.id === pkgId)
+    if (!novo) return
+    const data = editData || festa.eventDateIso
+    const antigo = unitPackages.find((p) => p.id === festa.packageId) ?? null
+    const novoPreco = packagePriceForDate(novo, data)
+    const total = antigo ? festa.valorTotal - packagePriceForDate(antigo, data) + novoPreco : novoPreco
+    setEditValorTotal(String(Math.round(total * 100) / 100))
+    if (novo.guest_limit != null) setEditConvidados(String(novo.guest_limit))
   }
 
   async function handleSaveEditDados(e: FormEvent) {
     e.preventDefault()
     if (!festa) return
 
-    if (editData !== festa.eventDateIso) {
+    const destino = editUnitId || festa.unitId
+    const mudouUnidade = destino !== festa.unitId
+    if (mudouUnidade && editPkgModo === 'trocar' && !editPkgId) {
+      setError('Escolha o pacote da nova unidade (ou mantenha o pacote atual, se ele valer para as duas).')
+      return
+    }
+    if (mudouUnidade && editPkgModo === 'manter' && festa.packageId && pacoteAtualGeral !== true) {
+      setError(`O pacote atual é só de ${festa.unidadeNome}. Escolha um pacote da nova unidade.`)
+      return
+    }
+    let espacoDestino: string | null = null
+    if (mudouUnidade) {
+      espacoDestino = Object.values(unitDbIds).find((d) => d.unitId === destino)?.spaceId ?? null
+      if (!espacoDestino) {
+        const { data: esp } = await supabase.from('spaces').select('id').eq('unit_id', destino).limit(1).maybeSingle()
+        espacoDestino = esp?.id ?? null
+      }
+      if (!espacoDestino) { setError('A unidade escolhida não tem espaço cadastrado. Cadastre em Configurações → Unidades.'); return }
+    }
+
+    if (editData !== festa.eventDateIso || mudouUnidade) {
       const { data: conflitos } = await supabase
         .from('reservations')
         .select('id')
-        .eq('unit_id', festa.unitId)
+        .eq('unit_id', destino)
         .eq('event_date', editData)
         .neq('status', 'cancelada')
         .neq('id', festa.id)
@@ -2082,9 +2167,23 @@ export function FestaDetalhe() {
         child_name: editChildName.trim() || null,
         child_age: editChildAge.trim() === '' ? null : Math.max(0, Math.round(Number(editChildAge))),
         registered_by: editCadastradaPor || null,
+        ...(mudouUnidade ? { unit_id: destino, space_id: espacoDestino } : {}),
+        ...(mudouUnidade && editPkgModo === 'trocar' && editPkgId ? { package_id: editPkgId } : {}),
       })
       .eq('id', festa.id)
     if (!error) loadCadastradaPor()
+    if (!error && mudouUnidade) {
+      // nome da unidade que aparece no link da lista de convidados
+      await supabase.from('guest_list_pages').update({ unit_name: nomeUnidadeDb(destino) || null }).eq('reservation_id', festa.id)
+      if (editPkgModo === 'trocar' && editPkgId) {
+        const novo = pacotesDestino?.find((p) => p.id === editPkgId)
+        await supabase.from('audit_log').insert({
+          user_id: session?.user?.id ?? null, user_name: currentUserName, action: 'alterou_pacote', entity: 'reservation', entity_id: festa.id,
+          details: { old_package_name: festa.packageName ?? 'Sem pacote definido', new_package_name: novo?.name ?? '', diff: Math.round(((Number(editValorTotal) || 0) - festa.valorTotal) * 100) / 100, motivo: `troca de unidade: ${festa.unidadeNome} → ${nomeUnidadeDb(destino)}` },
+        })
+        loadPackageHistory()
+      }
+    }
 
     // Aniversariantes adicionais (irmãos na mesma festa): só grava os que mudaram.
     let kidsError = false
@@ -4267,6 +4366,51 @@ export function FestaDetalhe() {
               </button>
             </div>
             <form onSubmit={handleSaveEditDados} className="space-y-3">
+              {unidadesDb.length > 1 && (
+                <div>
+                  <label className="block text-xs text-muted mb-1" htmlFor="edit-unidade">Unidade</label>
+                  <select id="edit-unidade" value={editUnitId} onChange={(e) => escolherUnidadeEdit(e.target.value)} className="w-full border border-line rounded-lg px-3 py-2 text-sm">
+                    {unidadesDb.map((u) => <option key={u.id} value={u.id}>{u.nome}{u.id === festa.unitId ? ' (atual)' : ''}</option>)}
+                  </select>
+                  {trocandoUnidade && (
+                    <div className="mt-2 rounded-lg border border-purple/30 bg-purple-light/40 p-3 space-y-2 text-sm">
+                      <p className="font-semibold">A festa vai para {nomeUnidadeDb(editUnitId)}. E o pacote?</p>
+                      {festa.packageId ? (
+                        <label className={`flex items-start gap-2 ${pacoteAtualGeral === true ? 'cursor-pointer' : 'opacity-60'}`}>
+                          <input type="radio" name="pkg-modo" className="mt-1" disabled={pacoteAtualGeral !== true} checked={editPkgModo === 'manter'}
+                            onChange={() => { setEditPkgModo('manter'); setEditPkgId(''); setEditValorTotal(String(festa.valorTotal)); setEditConvidados(String(festa.convidados)) }} />
+                          <span>
+                            Manter o pacote atual ({festa.packageName ?? 'sem nome'})
+                            {pacoteAtualGeral !== true && <span className="block text-xs text-muted">{pacoteAtualGeral === false ? `Este pacote é só de ${festa.unidadeNome}.` : 'Conferindo o pacote...'}</span>}
+                            {pacoteAtualGeral === true && <span className="block text-xs text-muted">Vale para as duas unidades. O valor da festa não muda.</span>}
+                          </span>
+                        </label>
+                      ) : (
+                        <p className="text-xs text-muted">A festa não tem pacote definido. Se quiser, escolha um da nova unidade.</p>
+                      )}
+                      <label className="flex items-start gap-2 cursor-pointer">
+                        <input type="radio" name="pkg-modo" className="mt-1" checked={editPkgModo === 'trocar'} onChange={() => setEditPkgModo('trocar')} />
+                        <span>Trocar por um pacote de {nomeUnidadeDb(editUnitId)}</span>
+                      </label>
+                      {editPkgModo === 'trocar' && (
+                        pacotesDestino == null ? <p className="text-xs text-muted">Carregando os pacotes...</p>
+                          : pacotesDestino.length === 0 ? <p className="text-xs text-danger">Nenhum pacote ativo nesta unidade para a data da festa.</p>
+                          : (
+                            <select value={editPkgId} onChange={(e) => escolherPacoteDestino(e.target.value)} className="w-full border border-line rounded-lg px-3 py-2 text-sm bg-surface" aria-label="Pacote da nova unidade">
+                              <option value="">Escolha o pacote...</option>
+                              {pacotesDestino.map((p) => <option key={p.id} value={p.id}>{p.name} · {brl(packagePriceForDate(p, editData || festa.eventDateIso))}</option>)}
+                            </select>
+                          )
+                      )}
+                      {editPkgModo === 'trocar' && editPkgId && (
+                        <p className="text-xs text-purple-dark">O valor total e os convidados abaixo já foram ajustados para o pacote novo ({brl(festa.valorTotal)} → {brl(Number(editValorTotal) || 0)}). Confira antes de salvar.</p>
+                      )}
+                      {stockConsumption.length > 0 && <p className="text-xs text-amber">O consumo de estoque e as vendas no bar já lançados continuam em {festa.unidadeNome}.</p>}
+                      <p className="text-xs text-muted">Os custos fixos da festa passam a ser os da nova unidade automaticamente.</p>
+                    </div>
+                  )}
+                </div>
+              )}
               <div>
                 <label className="block text-xs text-muted mb-1">Data do evento</label>
                 <input type="date" value={editData} onChange={(e) => setEditData(e.target.value)} className="w-full border border-line rounded-lg px-3 py-2 text-sm" />

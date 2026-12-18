@@ -6,6 +6,8 @@ import { brl } from '../../lib/format'
 
 // Escolher a festa do pagamento pesquisando por cliente, aniversariante ou data.
 // Mostra quanto falta pagar em cada festa, para achar a certa mais rápido.
+// No modo "custo" (saída de dinheiro que é gasto de uma festa) não mostra o
+// quanto falta: ali só importa achar a festa certa.
 
 export interface FestaOpcao { id: string; data: string; label: string; falta: number; busca: string }
 
@@ -35,9 +37,10 @@ function carregar(unitId: string, desde: string): Promise<FestaOpcao[]> {
   return cache.get(chave)!
 }
 
-export function BuscaFesta({ unitId, dataRef, valor, onValor, valorMovimento }: {
-  unitId: string; dataRef: string; valor: string; onValor: (id: string) => void; valorMovimento?: number
+export function BuscaFesta({ unitId, dataRef, valor, onValor, valorMovimento, modo = 'pagamento' }: {
+  unitId: string; dataRef: string; valor: string; onValor: (id: string) => void; valorMovimento?: number; modo?: 'pagamento' | 'custo'
 }) {
+  const custo = modo === 'custo'
   const [festas, setFestas] = useState<FestaOpcao[] | null>(null)
   const [texto, setTexto] = useState('')
   const desde = format(subDays(parseISO(dataRef), 150), 'yyyy-MM-dd')
@@ -51,18 +54,18 @@ export function BuscaFesta({ unitId, dataRef, valor, onValor, valorMovimento }: 
     // sem busca: primeiro as que têm exatamente esse valor em aberto, depois as mais perto da data do movimento
     const ref = parseISO(dataRef).getTime()
     return [...lista].sort((a, b) => {
-      if (!t && valorMovimento) {
+      if (!t && valorMovimento && !custo) {
         const ba = Math.abs(a.falta - valorMovimento) < 0.01 ? 0 : 1, bb = Math.abs(b.falta - valorMovimento) < 0.01 ? 0 : 1
         if (ba !== bb) return ba - bb
       }
       return Math.abs(parseISO(a.data).getTime() - ref) - Math.abs(parseISO(b.data).getTime() - ref)
     }).slice(0, 8)
-  }, [festas, texto, dataRef, valorMovimento])
+  }, [festas, texto, dataRef, valorMovimento, custo])
 
   if (escolhida) {
     return (
       <div className="flex items-center gap-2 rounded-lg border border-purple bg-purple-light/50 px-3 py-2 text-sm">
-        <span className="flex-1 min-w-0"><b>{escolhida.label}</b> {escolhida.falta > 0
+        <span className="flex-1 min-w-0"><b>{escolhida.label}</b> {custo ? null : escolhida.falta > 0
           ? <span className="text-xs text-muted">· falta {brl(escolhida.falta)}</span>
           : <span className="text-xs text-amber font-semibold">· já está quitada: confira se não é um pagamento repetido</span>}</span>
         <button type="button" onClick={() => onValor('')} className="text-xs font-medium text-purple inline-flex items-center gap-1"><X className="w-3.5 h-3.5" />Trocar</button>
@@ -85,9 +88,9 @@ export function BuscaFesta({ unitId, dataRef, valor, onValor, valorMovimento }: 
             <li key={f.id}>
               <button type="button" onClick={() => onValor(f.id)} className="w-full text-left px-3 py-2 text-sm hover:bg-paper flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="min-w-0">{f.label}</span>
-                <span className={`text-xs ${valorMovimento && Math.abs(f.falta - valorMovimento) < 0.01 ? 'text-teal font-semibold' : 'text-muted'}`}>
+                {!custo && <span className={`text-xs ${valorMovimento && Math.abs(f.falta - valorMovimento) < 0.01 ? 'text-teal font-semibold' : 'text-muted'}`}>
                   {f.falta > 0 ? `falta ${brl(f.falta)}` : 'quitada'}{valorMovimento && Math.abs(f.falta - valorMovimento) < 0.01 ? ' · valor bate' : ''}
-                </span>
+                </span>}
               </button>
             </li>
           ))}

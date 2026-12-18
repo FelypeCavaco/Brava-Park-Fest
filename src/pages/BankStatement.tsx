@@ -483,10 +483,10 @@ function ClassificarSaida({ l, busy, onResolver, onFechar }: {
       </div>
       {modo === 'despesa' && (
         <>
-          <CamposDespesa d={desp} onChange={(p) => setDesp((d) => ({ ...d, ...p }))} valor={Math.abs(l.amount)} dataMov={l.posted_date} descricaoBanco={l.description} />
-          <Lembrar value={lembrar} onChange={setLembrar} />
+          <CamposDespesa d={desp} onChange={(p) => setDesp((d) => ({ ...d, ...p }))} valor={Math.abs(l.amount)} dataMov={l.posted_date} descricaoBanco={l.description} unitId={l.unit_id} />
+          {!desp.daFesta && <Lembrar value={lembrar} onChange={setLembrar} />}
           {problemaDespesa(desp) && <p className="text-xs text-amber">{problemaDespesa(desp)}</p>}
-          <Botoes busy={busy} ok={!problemaDespesa(desp)} onOk={() => onResolver(l, 'despesa', { ...payloadDespesa(desp), lembrar })} onFechar={onFechar} texto={desp.fixa ? 'Lançar e virar conta fixa' : 'Lançar despesa paga'} />
+          <Botoes busy={busy} ok={!problemaDespesa(desp)} onOk={() => onResolver(l, 'despesa', { ...payloadDespesa(desp), lembrar })} onFechar={onFechar} texto={desp.daFesta ? 'Lançar no custo da festa' : desp.fixa ? 'Lançar e virar conta fixa' : 'Lançar despesa paga'} />
         </>
       )}
       {modo === 'conta' && (

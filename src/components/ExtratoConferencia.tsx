@@ -407,12 +407,12 @@ export function ExtratoConferencia({ unitId, unidade, arquivo, extrato, onLancad
                     </select>
                   )}
                   {x.acao === 'despesa' && (
-                    <CamposDespesa d={x.desp} onChange={(d) => muda(x.id, { desp: { ...x.desp, ...d } })} valor={valorNum} dataMov={x.data} descricaoBanco={x.descricao} />
+                    <CamposDespesa d={x.desp} onChange={(d) => muda(x.id, { desp: { ...x.desp, ...d } })} valor={valorNum} dataMov={x.data} descricaoBanco={x.descricao} unitId={unitId} />
                   )}
                   {x.acao === 'receita' && (
                     <CamposReceita d={x.rec} onChange={(d) => muda(x.id, { rec: { ...x.rec, ...d } })} descricaoBanco={x.descricao} />
                   )}
-                  {['despesa', 'receita', 'ignorar'].includes(x.acao) && (
+                  {['despesa', 'receita', 'ignorar'].includes(x.acao) && !(x.acao === 'despesa' && x.desp.daFesta) && (
                     <label className="flex items-center gap-2 text-xs text-muted">
                       <input type="checkbox" checked={x.lembrar} onChange={(e) => muda(x.id, { lembrar: e.target.checked })} />
                       Fazer igual da próxima vez que aparecer esta descrição

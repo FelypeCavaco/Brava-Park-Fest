@@ -8,28 +8,36 @@ import { brl, friendlyDbError } from '../../lib/format'
 import { EXPENSE_CATEGORIES } from '../../types'
 import { TIPOS_ENTRADA_BASE } from '../NovoLancamento'
 import { Button } from '../ui/Button'
+import { BuscaFesta } from './BuscaFesta'
 
 // Os mesmos campos do "Novo lançamento" do Financeiro, para o extrato do banco:
 // todas as categorias da casa (as padrão, as criadas e as já usadas), criar
 // categoria nova ali mesmo, fornecedor, descrição, "já está nos custos das
-// festas" e "repete todo mês" (vira despesa fixa).
+// festas", "repete todo mês" (vira despesa fixa) e "é gasto de uma festa"
+// (ex.: chopp que não foi lançado): vira custo daquela festa, entra no lucro
+// dela e o pagamento fica só para controle, sem contar duas vezes.
 
-export interface DadosDespesa { categoria: string; descricao: string; fornecedor: string; cobre: boolean; fixa: boolean; dia: string }
+export interface DadosDespesa { categoria: string; descricao: string; fornecedor: string; cobre: boolean; fixa: boolean; dia: string; daFesta: boolean; festaId: string }
 export interface DadosReceita { tipo: string; descricao: string }
-export const despesaVazia = (dataMov?: string): DadosDespesa => ({ categoria: '', descricao: '', fornecedor: '', cobre: false, fixa: false, dia: dataMov ? String(Math.min(28, Number(dataMov.slice(8, 10)) || 5)) : '5' })
+export const despesaVazia = (dataMov?: string): DadosDespesa => ({ categoria: '', descricao: '', fornecedor: '', cobre: false, fixa: false, daFesta: false, festaId: '', dia: dataMov ? String(Math.min(28, Number(dataMov.slice(8, 10)) || 5)) : '5' })
 export const receitaVazia = (): DadosReceita => ({ tipo: TIPOS_ENTRADA_BASE[0], descricao: '' })
 
 export function problemaDespesa(d: DadosDespesa): string | null {
   if (!d.categoria) return 'Escolha ou crie a categoria.'
+  if (d.daFesta) return d.festaId ? null : 'Escolha de qual festa é esse gasto.'
   if (d.fixa) { const n = Number(d.dia); if (!Number.isInteger(n) || n < 1 || n > 28) return 'Escolha o dia do vencimento (1 a 28).' }
   return null
 }
-export const payloadDespesa = (d: DadosDespesa) => ({
-  category: d.categoria, supplier: d.fornecedor.trim(), description: d.descricao.trim(), cobre: !d.fixa && d.cobre,
-  ...(d.fixa ? { fixa: { dia: Number(d.dia) } } : {}),
-})
+export const payloadDespesa = (d: DadosDespesa) => (d.daFesta && d.festaId
+  ? { category: d.categoria, supplier: d.fornecedor.trim(), description: d.descricao.trim(), reservation_id: d.festaId }
+  : {
+    category: d.categoria, supplier: d.fornecedor.trim(), description: d.descricao.trim(), cobre: !d.fixa && d.cobre,
+    ...(d.fixa ? { fixa: { dia: Number(d.dia) } } : {}),
+  })
 export const payloadReceita = (d: DadosReceita) => ({ category: d.tipo, description: d.descricao.trim() })
-export const resumoDespesa = (d: DadosDespesa) => `Despesa · ${d.categoria || '(escolha a categoria)'}${d.fornecedor.trim() ? ' · ' + d.fornecedor.trim() : ''}${d.fixa ? ` · vira conta fixa (todo dia ${d.dia})` : ''}${d.cobre && !d.fixa ? ' · só controle (já está nos custos das festas)' : ''}`
+export const resumoDespesa = (d: DadosDespesa) => d.daFesta
+  ? `Custo de festa · ${d.categoria || '(escolha a categoria)'}${d.fornecedor.trim() ? ' · ' + d.fornecedor.trim() : ''} · entra no lucro da festa`
+  : `Despesa · ${d.categoria || '(escolha a categoria)'}${d.fornecedor.trim() ? ' · ' + d.fornecedor.trim() : ''}${d.fixa ? ` · vira conta fixa (todo dia ${d.dia})` : ''}${d.cobre && !d.fixa ? ' · só controle (já está nos custos das festas)' : ''}`
 export const resumoReceita = (d: DadosReceita) => `Entrada · ${d.tipo}${d.descricao.trim() ? ' · ' + d.descricao.trim() : ''}`
 
 // ---------- categorias (carrega uma vez por tela) ----------
@@ -118,11 +126,12 @@ function SeletorCategoria({ kind, valor, onValor }: { kind: 'despesa' | 'entrada
 
 const nomeMes = (iso: string) => format(parseISO(iso), "MMMM 'de' yyyy", { locale: ptBR })
 
-export function CamposDespesa({ d, onChange, valor, dataMov, descricaoBanco }: {
-  d: DadosDespesa; onChange: (p: Partial<DadosDespesa>) => void; valor: number; dataMov: string; descricaoBanco: string
+export function CamposDespesa({ d, onChange, valor, dataMov, descricaoBanco, unitId }: {
+  d: DadosDespesa; onChange: (p: Partial<DadosDespesa>) => void; valor: number; dataMov: string; descricaoBanco: string; unitId?: string
 }) {
   const { can } = useAuth()
   const podeFixa = can('action:financeiro.despesas_fixas')
+  const podeFesta = !!unitId && can('peca:custos_festa')
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -136,7 +145,26 @@ export function CamposDespesa({ d, onChange, valor, dataMov, descricaoBanco }: {
         <label className={rotulo}>Descrição (opcional)</label>
         <input value={d.descricao} onChange={(e) => onChange({ descricao: e.target.value })} placeholder={descricaoBanco ? `Se vazio: ${descricaoBanco.slice(0, 60)}` : 'Ex.: Conta de luz'} className={campo} />
       </div>
-      {podeFixa && (
+      {podeFesta && (
+        <div className="rounded-lg border border-line bg-surface px-3 py-2.5">
+          <label className="flex items-start gap-2 text-sm cursor-pointer">
+            <input type="checkbox" checked={d.daFesta} onChange={(e) => onChange({ daFesta: e.target.checked, ...(e.target.checked ? {} : { festaId: '' }) })} className="mt-0.5" />
+            <span>
+              É gasto de uma festa
+              <span className="block text-xs text-muted">Ex.: um chopp que não foi lançado na festa. Vira custo dela e entra no lucro daquela festa.</span>
+            </span>
+          </label>
+          {d.daFesta && (
+            <div className="mt-3 space-y-2">
+              <BuscaFesta unitId={unitId!} dataRef={dataMov} valor={d.festaId} onValor={(festaId) => onChange({ festaId })} modo="custo" />
+              <p className="text-xs text-purple-dark bg-purple-light/60 rounded-lg px-3 py-2">
+                Os <b>{brl(valor)}</b> entram nos custos dessa festa. O pagamento fica registrado no Financeiro só para controle, para o gasto não contar duas vezes.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+      {podeFixa && !d.daFesta && (
         <div className="rounded-lg border border-line bg-surface px-3 py-2.5">
           <label className="flex items-start gap-2 text-sm cursor-pointer">
             <input type="checkbox" checked={d.fixa} onChange={(e) => onChange({ fixa: e.target.checked })} className="mt-0.5" />
@@ -159,7 +187,7 @@ export function CamposDespesa({ d, onChange, valor, dataMov, descricaoBanco }: {
           )}
         </div>
       )}
-      {!d.fixa && (
+      {!d.fixa && !d.daFesta && (
         <label className="flex items-start gap-2 text-sm bg-paper rounded-lg px-3 py-2.5 cursor-pointer">
           <input type="checkbox" checked={d.cobre} onChange={(e) => onChange({ cobre: e.target.checked })} className="mt-0.5" />
           <span>

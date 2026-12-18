@@ -939,6 +939,7 @@ export const GUIA: ArtigoGuia[] = [
       "Quer outra coisa? Use \"É outra coisa\" ou o lápis. Dá para corrigir data, valor, descrição e se é entrada ou saída. Depois de corrigir, o sistema confere de novo e mostra a nova decisão.",
       "Entrada de pagamento de festa: escolha \"Pagamento de festa\" e pesquise a festa pelo nome do cliente, do aniversariante ou pela data. Cada festa mostra quanto falta pagar.",
       "Saída: escolha \"Despesa\" para usar as mesmas categorias do lançamento manual (dá para criar uma categoria nova ali mesmo), fornecedor e descrição. Marque \"Só registrar\" se o valor já está nos custos das festas.",
+      "Gasto de uma festa que não foi lançado nela (ex.: um chopp a mais): marque \"É gasto de uma festa\" e escolha a festa. O valor entra nos custos e no lucro dela, e o pagamento fica no Financeiro só para controle, sem contar duas vezes. Se desfizer, o custo sai da festa também.",
       "Despesa que se repete? Marque \"Repete todo mês\" e o dia do vencimento: ela vira despesa fixa e o sistema lança as próximas sozinho. No extrato do mês seguinte, ele dá baixa nessa conta (e acerta o valor se mudou).",
       "Entrada que não é de festa: escolha \"Outra receita\" e o tipo de entrada.",
       "Aviso \"Pode ser repetido\": o sistema achou algo parecido já lançado (pagamento de festa, despesa, compra de estoque, custo de festa). Escolha \"É o mesmo\" (não lança de novo) ou \"São diferentes\" (lança).",

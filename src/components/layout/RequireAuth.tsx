@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabaseClient'
 import { useCompany } from '../../lib/CompanyContext'
 import { ChangePasswordScreen } from './ChangePasswordScreen'
 import { BillingBlockedScreen } from './BillingNotice'
+import { TesteEncerradoScreen } from './TesteNotice'
 import { TermsAcceptScreen } from './TermsAcceptScreen'
 import { TERMOS_VERSAO } from '../../lib/termosUso'
 
@@ -15,7 +16,7 @@ const TELAS_INICIAIS = ['/recreacao', '/recreacao/familias', '/recreacao/caixa',
 export function RequireAuth() {
   const { session, loading, profile, profileLoading, can, permissionsLoading } = useAuth()
   const location = useLocation()
-  const { brand, brandLoading, isPlatformAdmin, billing } = useCompany()
+  const { brand, brandLoading, isPlatformAdmin, billing, teste } = useCompany()
   // Empresa suspensa pelo administrador geral: sai e mostra o aviso no login.
   const suspensa = !!session && !brandLoading && brand.active === false
 
@@ -58,6 +59,8 @@ export function RequireAuth() {
 
   // Mensalidade do sistema vencida além da tolerância: tela de pagamento.
   if (billing?.bloqueada && !isPlatformAdmin) return <BillingBlockedScreen billing={billing} />
+  // Teste grátis acabou sem assinar: tela para assinar (nada é apagado).
+  if (teste?.encerrado && !isPlatformAdmin) return <TesteEncerradoScreen teste={teste} />
 
   // Senha provisória: troca antes de qualquer outra tela.
   // Nas casas do Festou, os Termos são aceitos na mesma tela (caixinha obrigatória).

@@ -11,6 +11,7 @@ import { useUnit } from '../../lib/UnitContext'
 import { useAuth } from '../../lib/AuthContext'
 import { Settings } from '../../pages/Settings'
 import { BillingBanner } from './BillingNotice'
+import { TesteBanner } from './TesteNotice'
 import { GuiaAjuda } from '../guia/GuiaAjuda'
 
 export function AppLayout() {
@@ -18,7 +19,7 @@ export function AppLayout() {
   const location = useLocation()
   const { units } = useUnit()
   const { profile, session } = useAuth()
-  const { brand, isPlatformAdmin, billing } = useCompany()
+  const { brand, isPlatformAdmin, billing, teste } = useCompany()
   const foraDaEmpresa = isPlatformAdmin && !brand.companyId
   // Empresa recém-criada, ainda sem unidade: as telas dependem de ter pelo
   // menos uma, então só mostra o cadastro de unidades até criar a primeira.
@@ -48,6 +49,7 @@ export function AppLayout() {
           <UsuarioLogado nome={profile?.name} email={session?.user?.email} perfil={profile?.role?.name} />
         </div>
         {billing && profile?.role?.isAdmin && !isPlatformAdmin && <BillingBanner billing={billing} />}
+        {teste && profile?.role?.isAdmin && !isPlatformAdmin && <TesteBanner teste={teste} />}
         {semUnidade ? (
           <div className="space-y-4">
             <div className="bg-amber-light text-ink text-sm rounded-lg px-4 py-3">

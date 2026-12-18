@@ -15,6 +15,7 @@ import { dataBr, diasSemUso, progressoImplantacao, SEM_USO_ALERTA, type Empresa 
 import { Numero } from './PlatVisaoGeral'
 import { RecreacaoFuncoes } from './PlatRecreacao'
 import { MontarCasa } from './MontarCasa'
+import { CasaTeste } from './CasaTeste'
 
 // Ficha de uma casa: tudo sobre ela num lugar só, em abas.
 
@@ -51,7 +52,7 @@ export function PlatFicha({ d, empresaId }: { d: PainelDados; empresaId: string 
 
   const m = d.mensalidades[c.id]
   const plano = d.planos.find((p) => p.id === d.planosDaCasa[c.id]?.plano_id)
-  const s = situacaoMensalidade(m)
+  const s = situacaoMensalidade(m, c)
 
   return (
     <div className="space-y-5">
@@ -108,8 +109,10 @@ function Resumo({ d, c }: { d: PainelDados; c: Empresa }) {
     await d.recarregar()
   }
 
+  const planoNome = d.planos.find((p) => p.id === d.planosDaCasa[c.id]?.plano_id)?.nome ?? m?.plano ?? null
   return (
     <div className="space-y-4">
+      {!d.sem094 && <CasaTeste c={c} planoNome={planoNome} onMudou={d.recarregar} />}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <Numero rotulo="Festas novas (30 dias)" valor={String(c.festas_30d)} nota="mostra se a casa está usando" />
         <Numero rotulo="Festas no total" valor={String(c.festas)} />

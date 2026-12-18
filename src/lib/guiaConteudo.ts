@@ -1237,7 +1237,9 @@ export const GUIA: ArtigoGuia[] = [
       "Depois de pago, o aviso some sozinho.",
       "Se a mensalidade atrasar além da tolerância, o acesso fica bloqueado até o pagamento. Os dados ficam guardados."
     ],
-    "dicas": []
+    "dicas": [
+      "Teste grátis: enquanto a casa está em teste, o administrador vê no topo quantos dias faltam, e tudo fica liberado. Se o teste acabar sem assinar, o acesso para até assinar, mas nada é apagado. Para assinar, use o botão \"Quero assinar\" e fale com o Festou pelo WhatsApp."
+    ]
   },
   {
     "id": "exportar",

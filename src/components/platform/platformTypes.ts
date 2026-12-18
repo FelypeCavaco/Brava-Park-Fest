@@ -67,6 +67,9 @@ export interface Empresa {
   created_at: string
   disabled_modules: string[]
   pecas_off?: string[]
+  // teste grátis (migração 127): último dia do teste; null = não está em teste
+  teste_ate?: string | null
+  teste_assinou?: boolean
   usuarios: number
   unidades: number
   festas: number
@@ -103,14 +106,29 @@ export const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'a
 export const mesCurto = (iso: string) => `${MESES_CURTOS[Number(iso.slice(5, 7)) - 1]}/${iso.slice(2, 4)}`
 
 // Casa em teste grátis: cobrança cadastrada com início no futuro.
-export function emTeste(m: Mensalidade | undefined) {
+const hojeIso = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10)
+const entre = (de: string, ate: string) => Math.round((new Date(`${ate}T12:00:00`).getTime() - new Date(`${de}T12:00:00`).getTime()) / 86400000)
+
+// Teste grátis da casa (migração 127). null = não está em teste.
+// dias: quantos dias ainda tem de teste contando hoje (1 = hoje é o último).
+export function testeDaCasa(c: Pick<Empresa, 'teste_ate' | 'teste_assinou'> | undefined) {
+  if (!c?.teste_ate) return null
+  const dias = entre(hojeIso(), c.teste_ate) + 1
+  return { ate: c.teste_ate, dias, acabou: dias <= 0, assinou: !!c.teste_assinou, bloqueada: dias <= 0 && !c.teste_assinou }
+}
+
+// Dias até o teste acabar (casa em teste) ou null. Sem o teste da 127, usa o
+// início da cobrança no futuro (dias de teste grátis da mensalidade).
+export function emTeste(m: Mensalidade | undefined, c?: Empresa) {
+  const t = testeDaCasa(c)
+  if (t) return t.acabou ? null : t.dias
   if (!m?.cadastrada || !m.inicio) return null
-  const hoje = new Date().toISOString().slice(0, 10)
+  const hoje = hojeIso()
   if (m.inicio <= hoje) return null
   return Math.round((new Date(`${m.inicio}T12:00:00`).getTime() - new Date(`${hoje}T12:00:00`).getTime()) / 86400000)
 }
 
 // Casa que paga: ativa, mensalidade maior que zero e fora do teste.
 export function pagante(c: Empresa, m: Mensalidade | undefined) {
-  return c.active && !!m?.cadastrada && Number(m.mensalidade) > 0 && emTeste(m) === null
+  return c.active && !!m?.cadastrada && Number(m.mensalidade) > 0 && emTeste(m, c) === null && !testeDaCasa(c)?.bloqueada
 }

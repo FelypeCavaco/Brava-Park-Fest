@@ -37,6 +37,17 @@ export interface BillingStatus {
   aviso: 'vence_logo' | 'vence_hoje' | 'atrasada' | null
 }
 
+// Teste grátis do Festou (migração 127), da empresa de quem está logado.
+// null = a casa não está em teste. dias: 0 = último dia; negativo = acabou.
+export interface TesteStatus {
+  ate: string
+  dias: number
+  encerrado: boolean
+  assinou: boolean
+  whatsapp: string | null
+  planos: { id: string; nome: string; preco: number; destaque: boolean }[]
+}
+
 // Enquanto carrega (frações de segundo) mostra só o nome neutro do sistema.
 const NEUTRO: CompanyBrand = { name: '', logoUrl: null, tagline: null, teamWhatsapp: null, mascotEnabled: false, portalTheme: 'padrao', disabledModules: [], active: true, companyId: null, platformManaged: false }
 
@@ -50,15 +61,17 @@ interface CompanyContextValue {
   enterCompany: (id: string) => Promise<string | null>
   leaveCompany: () => Promise<void>
   billing: BillingStatus | null
+  teste: TesteStatus | null
 }
 
-const CompanyContext = createContext<CompanyContextValue>({ brand: NEUTRO, brandLoading: true, reloadBrand: async () => {}, isPlatformAdmin: false, enterCompany: async () => null, leaveCompany: async () => {}, billing: null })
+const CompanyContext = createContext<CompanyContextValue>({ brand: NEUTRO, brandLoading: true, reloadBrand: async () => {}, isPlatformAdmin: false, enterCompany: async () => null, leaveCompany: async () => {}, billing: null, teste: null })
 
 export function CompanyProvider({ children }: { children: ReactNode }) {
   const [brand, setBrand] = useState<CompanyBrand>(NEUTRO)
   const [brandLoading, setBrandLoading] = useState(true)
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
   const [billing, setBilling] = useState<BillingStatus | null>(null)
+  const [teste, setTeste] = useState<TesteStatus | null>(null)
 
   const reloadBrand = useCallback(async () => {
     const [{ data }, { data: sessao }] = await Promise.all([supabase.rpc('public_company_brand'), supabase.auth.getSession()])
@@ -81,16 +94,20 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
       })
     }
     if (sessao.session) {
-      const [{ data: adm }, cob] = await Promise.all([
+      const [{ data: adm }, cob, tst] = await Promise.all([
         supabase.rpc('is_platform_admin'),
         // só existe no banco dos clientes depois da 079; sem ela, nada a avisar
         row?.platform_managed ? supabase.rpc('platform_company_billing_status') : Promise.resolve({ data: null, error: null }),
+        // só existe no banco dos clientes depois da 127; sem ela, sem teste
+        row?.platform_managed ? supabase.rpc('platform_company_trial_status') : Promise.resolve({ data: null, error: null }),
       ])
       setIsPlatformAdmin(adm === true)
       setBilling(!cob.error && cob.data ? (cob.data as BillingStatus) : null)
+      setTeste(!tst.error && tst.data ? (tst.data as TesteStatus) : null)
     } else {
       setIsPlatformAdmin(false)
       setBilling(null)
+      setTeste(null)
     }
     setBrandLoading(false)
   }, [])
@@ -145,7 +162,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     setEmpresaMensagens(brand.name)
   }, [brand.name])
 
-  return <CompanyContext.Provider value={{ brand, brandLoading, reloadBrand, isPlatformAdmin, enterCompany, leaveCompany, billing }}>{children}</CompanyContext.Provider>
+  return <CompanyContext.Provider value={{ brand, brandLoading, reloadBrand, isPlatformAdmin, enterCompany, leaveCompany, billing, teste }}>{children}</CompanyContext.Provider>
 }
 
 export function useCompany() {

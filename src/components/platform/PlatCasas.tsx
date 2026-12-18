@@ -7,7 +7,7 @@ import { Button } from '../ui/Button'
 import { brl } from '../../lib/format'
 import type { PainelDados } from './platformApi'
 import { situacaoMensalidade } from './CompanyBilling'
-import { dataBr, diasSemUso, emTeste, progressoImplantacao, SEM_USO_ALERTA, type Empresa } from './platformTypes'
+import { dataBr, diasSemUso, emTeste, testeDaCasa, progressoImplantacao, SEM_USO_ALERTA, type Empresa } from './platformTypes'
 
 // Casas (clientes): todas as casas de festa que usam o Festou. Clicar na
 // linha abre a ficha da casa.
@@ -25,9 +25,9 @@ export function PlatCasas({ d }: { d: PainelDados }) {
     if (busca.trim() && !c.name.toLowerCase().includes(busca.trim().toLowerCase())) return false
     const m = M[c.id]
     switch (filtro) {
-      case 'em_dia': return c.active && m?.cadastrada && m.situacao !== 'atrasada' && emTeste(m) === null
+      case 'em_dia': return c.active && m?.cadastrada && m.situacao !== 'atrasada' && emTeste(m, c) === null
       case 'atrasadas': return m?.situacao === 'atrasada'
-      case 'teste': return c.active && emTeste(m) !== null
+      case 'teste': return c.active && (emTeste(m, c) !== null || !!testeDaCasa(c)?.bloqueada)
       case 'sem_uso': return semUso(c)
       case 'suspensas': return !c.active
       default: return true
@@ -82,7 +82,7 @@ export function PlatCasas({ d }: { d: PainelDados }) {
                 {lista.map((c) => {
                   const m = M[c.id]
                   const plano = d.planos.find((p) => p.id === d.planosDaCasa[c.id]?.plano_id)
-                  const s = situacaoMensalidade(m)
+                  const s = situacaoMensalidade(m, c)
                   const pr = progressoImplantacao(d.implantacao[c.id])
                   const dias = diasSemUso(c.ultima_atividade)
                   return (

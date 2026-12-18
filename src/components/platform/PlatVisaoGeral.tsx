@@ -5,7 +5,7 @@ import { Card } from '../ui/Card'
 import { supabase } from '../../lib/supabaseClient'
 import { brl } from '../../lib/format'
 import type { PainelDados } from './platformApi'
-import { diasSemUso, emTeste, mesCurto, pagante, SEM_USO_ALERTA } from './platformTypes'
+import { diasSemUso, emTeste, testeDaCasa, mesCurto, pagante, SEM_USO_ALERTA } from './platformTypes'
 
 // Visão geral do Festou: quanto entra por mês, quem está atrasado e o que
 // precisa da sua atenção (do mais urgente para o menos).
@@ -31,7 +31,7 @@ export function PlatVisaoGeral({ d }: { d: PainelDados }) {
   const ativas = d.empresas.filter((c) => c.active)
   const pagantes = d.empresas.filter((c) => pagante(c, M[c.id]))
   const mrr = pagantes.reduce((t, c) => t + Number(M[c.id]?.mensalidade || 0), 0)
-  const emTesteLista = ativas.filter((c) => emTeste(M[c.id]) !== null)
+  const emTesteLista = ativas.filter((c) => emTeste(M[c.id], c) !== null)
   const atrasadas = ativas.filter((c) => M[c.id]?.situacao === 'atrasada')
   const valorAtrasado = atrasadas.reduce((t, c) => t + Number(M[c.id].valor_em_aberto), 0)
   const mesPassado = meses && meses.length >= 2 ? meses[meses.length - 2] : null
@@ -47,8 +47,12 @@ export function PlatVisaoGeral({ d }: { d: PainelDados }) {
     })
   }
   for (const c of emTesteLista) {
-    const dias = emTeste(M[c.id])!
-    if (dias <= 5) avisos.push({ cor: 'amber', titulo: `${c.name}: teste grátis acaba ${dias <= 1 ? 'amanhã' : `em ${dias} dias`}`, detalhe: `Cadastrou ${c.festas_30d} ${c.festas_30d === 1 ? 'festa' : 'festas'} nos últimos 30 dias. Bom momento para ligar e confirmar o plano.`, acao: 'Ver ficha', ir: `/plataforma/casas/${c.id}` })
+    const dias = emTeste(M[c.id], c)!
+    if (dias <= 5 && !testeDaCasa(c)?.assinou) avisos.push({ cor: 'amber', titulo: `${c.name}: ${dias <= 1 ? 'hoje é o último dia do teste grátis' : `teste grátis acaba em ${dias} dias`}`, detalhe: `Cadastrou ${c.festas_30d} ${c.festas_30d === 1 ? 'festa' : 'festas'} nos últimos 30 dias. Bom momento para ligar e confirmar o plano.`, acao: 'Ver ficha', ir: `/plataforma/casas/${c.id}` })
+  }
+  for (const c of ativas) {
+    const t = testeDaCasa(c)
+    if (t?.bloqueada) avisos.push({ cor: 'danger', titulo: `${c.name}: o teste grátis acabou e a casa está bloqueada`, detalhe: `Acabou em ${t.ate.split('-').reverse().join('/')}. Cadastrou ${c.festas} ${c.festas === 1 ? 'festa' : 'festas'} no total. Ligue para fechar o plano ou dê mais dias de teste.`, acao: 'Ver ficha', ir: `/plataforma/casas/${c.id}` })
   }
   for (const c of ativas) {
     const dias = diasSemUso(c.ultima_atividade)

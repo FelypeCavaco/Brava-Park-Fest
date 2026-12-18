@@ -39,20 +39,23 @@ export function Platform() {
   const [sem094, setSem094] = useState(false)
   const [abrindo, setAbrindo] = useState<string | null>(null)
 
-  const [nova, setNova] = useState<{ empresa: string; admin_nome: string; email: string; senha: string } | null>(null)
+  const [nova, setNova] = useState<{ empresa: string; admin_nome: string; email: string; senha: string; teste: string } | null>(null)
   const [depoisDeCriar, setDepoisDeCriar] = useState<(() => void) | null>(null)
   const [criada, setCriada] = useState<{ empresa: string; email: string; senha: string } | null>(null)
   const [salvando, setSalvando] = useState(false)
 
   const recarregar = useCallback(async () => {
-    const [emp, cop, men, imp, pl, pdc] = await Promise.all([
+    const [emp, cop, men, imp, pl, pdc, tst] = await Promise.all([
       supabase.rpc('platform_list_companies'), supabase.rpc('platform_list_deleted_companies'),
       supabase.rpc('platform_billing_list'), supabase.rpc('platform_setup_status'),
       supabase.rpc('platform_plans_list'), supabase.rpc('platform_billing_plans'),
+      // teste grátis (migração 127); sem ela, nenhuma casa em teste
+      supabase.rpc('platform_trials_list'),
     ])
     setCarregando(false)
     if (emp.error) return setErro(friendlyDbError(emp.error.message))
-    setEmpresas((emp.data ?? []) as Empresa[])
+    const testes = new Map(((tst.error ? [] : tst.data ?? []) as { company_id: string; teste_ate: string | null; teste_assinou: boolean }[]).map((t) => [t.company_id, t]))
+    setEmpresas(((emp.data ?? []) as Empresa[]).map((c) => ({ ...c, teste_ate: testes.get(c.id)?.teste_ate ?? null, teste_assinou: !!testes.get(c.id)?.teste_assinou })))
     setCopias((cop.data ?? []) as CopiaExcluida[])
     setMensalidades(Object.fromEntries(((men.data ?? []) as Mensalidade[]).map((m) => [m.company_id, { ...m, valor_em_aberto: Number(m.valor_em_aberto), mensalidade: m.mensalidade === null ? null : Number(m.mensalidade) }])))
     setImplantacao(Object.fromEntries(((imp.data ?? []) as { company_id: string; itens: ItensImplantacao }[]).map((i) => [i.company_id, i.itens])))
@@ -76,7 +79,7 @@ export function Platform() {
 
   function novaCasa(dados?: { empresa?: string; admin_nome?: string; email?: string }, depois?: () => void) {
     setErro(null)
-    setNova({ empresa: dados?.empresa ?? '', admin_nome: dados?.admin_nome ?? '', email: dados?.email ?? '', senha: senhaProvisoria() })
+    setNova({ empresa: dados?.empresa ?? '', admin_nome: dados?.admin_nome ?? '', email: dados?.email ?? '', senha: senhaProvisoria(), teste: '14' })
     setDepoisDeCriar(() => depois ?? null)
   }
 
@@ -85,13 +88,22 @@ export function Platform() {
     if (!nova) return
     if (nova.senha.length < 8) return setErro('A senha provisória precisa ter pelo menos 8 caracteres.')
     setSalvando(true)
-    const { data, error } = await supabase.functions.invoke('platform-admin', { body: { action: 'create_company', ...nova } })
-    setSalvando(false)
+    const { teste, ...corpo } = nova
+    const { data, error } = await supabase.functions.invoke('platform-admin', { body: { action: 'create_company', ...corpo } })
     const msg = await erroDaFuncao(data, error, 'Não foi possível criar a empresa. Confira se a função "platform-admin" foi publicada no Supabase.')
-    if (msg) return setErro(msg)
+    if (msg) { setSalvando(false); return setErro(msg) }
+    // teste grátis já começa ao criar (0 = sem teste)
+    const diasTeste = Math.min(90, Math.round(Number(teste) || 0))
+    const novaId = (data as { company_id?: string } | null)?.company_id
+    let avisoTeste: string | null = null
+    if (diasTeste > 0 && novaId) {
+      const r = await supabase.rpc('platform_trial', { p_company: novaId, p_acao: 'comecar', p_dias: diasTeste })
+      if (r.error) avisoTeste = 'A casa foi criada, mas o teste grátis não começou. Comece pela ficha da casa.'
+    }
+    setSalvando(false)
     setCriada({ empresa: nova.empresa, email: nova.email, senha: nova.senha })
     setNova(null)
-    setErro(null)
+    setErro(avisoTeste)
     depoisDeCriar?.()
     setDepoisDeCriar(null)
     await recarregar()
@@ -168,6 +180,11 @@ export function Platform() {
                 <label className="block text-xs text-muted mb-1">Senha provisória *</label>
                 <input required value={nova.senha} onChange={(e) => setNova({ ...nova, senha: e.target.value })} className="w-full border border-line rounded-lg px-3 py-2 text-sm font-mono" />
                 <p className="text-[11px] text-muted mt-1">Você usa para configurar e depois o cliente troca.</p>
+              </div>
+              <div>
+                <label className="block text-xs text-muted mb-1">Dias de teste grátis</label>
+                <input type="number" min={0} max={90} value={nova.teste} onChange={(e) => setNova({ ...nova, teste: e.target.value })} className="w-24 border border-line rounded-lg px-3 py-2 text-sm" />
+                <p className="text-[11px] text-muted mt-1">{Number(nova.teste) > 0 ? `Começa hoje, com tudo liberado. Se não assinar em ${Math.round(Number(nova.teste))} dias, a casa fica bloqueada até assinar (nada é apagado).` : 'Sem teste: a casa já começa como cliente.'}</p>
               </div>
               <p className="text-xs text-muted bg-paper rounded-lg px-3 py-2">A casa nasce com o perfil Administrador, as formas de pagamento e o visual padrão. Depois, na ficha dela, cadastre a mensalidade e o plano, e clique em Abrir para cadastrar as unidades e configurar o resto antes de entregar ao cliente.</p>
               <Button type="submit" className="w-full justify-center" disabled={salvando}>{salvando ? 'Criando...' : 'Criar casa'}</Button>

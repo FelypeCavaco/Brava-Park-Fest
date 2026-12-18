@@ -3,7 +3,7 @@ import { Ban, Undo2, Zap, ExternalLink } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { supabase } from '../../lib/supabaseClient'
 import { brl, friendlyDbError, parseDecimal, todayIso } from '../../lib/format'
-import type { Mensalidade, Plano } from './platformTypes'
+import { testeDaCasa, type Empresa, type Mensalidade, type Plano } from './platformTypes'
 
 // Gerenciar empresa → Mensalidade: quanto a casa paga, quando vence, o que
 // já pagou e o que está em aberto.
@@ -36,7 +36,10 @@ export async function chamarServidor(body: Record<string, unknown>): Promise<{ d
   return { data: erro ? null : (data as Record<string, unknown>), erro }
 }
 
-export function situacaoMensalidade(m: Mensalidade | undefined): { texto: string; tom: 'teal' | 'amber' | 'danger' | 'neutral' } {
+export function situacaoMensalidade(m: Mensalidade | undefined, c?: Empresa): { texto: string; tom: 'teal' | 'amber' | 'danger' | 'neutral' } {
+  const t = testeDaCasa(c)
+  if (t?.bloqueada) return { texto: 'Teste acabou (bloqueada)', tom: 'danger' }
+  if (t && !t.acabou) return { texto: `Em teste até ${dataBr(t.ate).slice(0, 5)}${t.assinou ? ' · já assinou' : ''}`, tom: t.dias <= 4 && !t.assinou ? 'amber' : 'teal' }
   if (m?.bloqueada) return { texto: 'Bloqueada (pagamento)', tom: 'danger' }
   if (m?.cadastrada && m.inicio && m.inicio > todayIso()) return { texto: `Em teste até ${dataBr(somaDias(m.inicio, -1)).slice(0, 5)}`, tom: 'teal' }
   if (!m || m.situacao === 'sem_cadastro') return { texto: 'Sem mensalidade', tom: 'neutral' }

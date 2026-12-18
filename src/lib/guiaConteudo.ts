@@ -165,6 +165,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "cardapio",
+    "modulo": "cardapio",
     "cat": "inicio",
     "plano": "todos",
     "onde": "Comercial → Pacotes e itens → Cardápio do portal do cliente",
@@ -188,6 +189,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "contrato-modelo",
+    "modulo": "contrato",
     "cat": "inicio",
     "plano": "todos",
     "onde": "Comercial → Contratos",
@@ -210,6 +212,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "despesa-fixa-festa",
+    "modulo": "despesa_fixa_festas",
     "cat": "inicio",
     "plano": "todos",
     "onde": "Financeiro → Despesa fixa das festas",
@@ -351,6 +354,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "convidados-a-mais",
+    "modulo": "convidados_a_mais",
     "cat": "festas",
     "plano": "todos",
     "onde": "Central da festa → aba Financeiro → Convidados a mais",
@@ -375,6 +379,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "vendas-bar",
+    "modulo": "bar",
     "cat": "festas",
     "plano": "todos",
     "onde": "Central da festa → aba Financeiro → Vendas no bar",
@@ -415,6 +420,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "equipe-festa",
+    "modulo": "equipe_festa",
     "cat": "festas",
     "plano": "todos",
     "onde": "Central da festa → aba Equipe",
@@ -453,6 +459,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "documentos-festa",
+    "modulo": "documentos",
     "cat": "festas",
     "plano": "todos",
     "onde": "Central da festa → Documentos",
@@ -489,6 +496,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "lembretes",
+    "modulo": "lembretes",
     "cat": "festas",
     "plano": "todos",
     "onde": "Lembretes diários",
@@ -555,6 +563,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "portal-cardapio",
+    "modulo": "cardapio",
     "cat": "portal",
     "plano": "todos",
     "onde": "Portal → Cardápio",
@@ -573,6 +582,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "portal-convidados",
+    "modulo": "convidados",
     "cat": "portal",
     "plano": "todos",
     "onde": "Portal → Convidados",
@@ -595,6 +605,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "portal-musica",
+    "modulo": "musica",
     "cat": "portal",
     "plano": "todos",
     "onde": "Portal → Música da festa",
@@ -609,6 +620,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "portal-pix",
+    "modulo": "pagamento_portal",
     "cat": "portal",
     "plano": "todos",
     "onde": "Portal → Pagamento",
@@ -630,6 +642,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "conferir-comprovante",
+    "modulo": "pagamento_portal",
     "cat": "portal",
     "plano": "todos",
     "onde": "Sininho → Comprovantes para analisar",
@@ -842,7 +855,7 @@ export const GUIA: ArtigoGuia[] = [
       "Escolha a unidade, a categoria (ou crie uma nova), o valor, a data e a forma.",
       "Se for de uma festa, escolha a festa (\"De onde veio?\").",
       "Para conta a pagar, informe o vencimento e, se quiser, o fornecedor.",
-      "Se repete todo mês (aluguel, internet), marque \"Repete todo mês\": o sistema lança a conta sozinho, no dia de vencimento.",
+      "Se a conta se repete, marque \"Repete (despesa fixa)\" e escolha o período: toda semana, a cada 15 dias, todo mês, a cada 2, 3 ou 6 meses ou todo ano. O sistema lança cada conta sozinho, no dia do vencimento. Para mudar depois, use o lápis na aba Despesas fixas.",
       "Clique em Salvar, ou em \"Salvar e lançar outro\" para continuar lançando."
     ],
     "dicas": [
@@ -890,6 +903,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "pagamentos",
+    "modulo": "pagamentos",
     "cat": "financeiro",
     "plano": "todos",
     "onde": "Financeiro → Pagamentos",
@@ -911,6 +925,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "extrato-banco",
+    "modulo": "extrato",
     "cat": "financeiro",
     "plano": "todos",
     "onde": "Financeiro → Extrato do banco",
@@ -1108,6 +1123,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "fornecedores",
+    "modulo": "fornecedores",
     "cat": "operacao",
     "plano": "todos",
     "onde": "Operação → Fornecedores",
@@ -1149,6 +1165,7 @@ export const GUIA: ArtigoGuia[] = [
   },
   {
     "id": "aniversariantes",
+    "modulo": "aniversariantes",
     "cat": "operacao",
     "plano": "todos",
     "onde": "Operação → Relatório de aniversariantes",

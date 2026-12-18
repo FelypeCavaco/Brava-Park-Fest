@@ -6,6 +6,7 @@ import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 import { Badge } from '../ui/Badge'
 import { supabase } from '../../lib/supabaseClient'
+import { valorPorMes } from '../../lib/repeticao'
 import { UNITS } from '../../lib/UnitContext'
 import { parseDecimal, friendlyDbError } from '../../lib/format'
 import { currentMonthValue, addMonthsToValue, monthBounds } from '../../lib/monthUtils'
@@ -42,7 +43,7 @@ export function PontoEquilibrio({ unitId }: { unitId: string | null }) {
     ;(async () => {
       const mes = currentMonthValue()
       const meses = Array.from({ length: 6 }, (_, i) => addMonthsToValue(mes, -(i + 1)))
-      let qFixas = supabase.from('recurring_expenses').select('description, amount').eq('active', true)
+      let qFixas = supabase.from('recurring_expenses').select('*').eq('active', true)
       if (unitId) qFixas = qFixas.eq('unit_id', unitId)
       const { startIso, endIso } = monthBounds(mes)
       let qMarcadas = supabase.from('reservations').select('id', { count: 'exact', head: true })
@@ -64,7 +65,8 @@ export function PontoEquilibrio({ unitId }: { unitId: string | null }) {
       const validas = todas.filter((f) => f.status === 'completo' && !fora.has(f.id))
       const comDados = viewsAnteriores.filter((v) => v && Number(v.resultado.festas) > 0)
       if (!vivo) return
-      setFixas((fx ?? []).map((x) => ({ descricao: x.description, valor: Number(x.amount) })))
+      // por mês, em média: toda semana pesa ~4,3 vezes; a cada 3 meses, um terço...
+      setFixas((fx ?? []).map((x) => ({ descricao: x.description, valor: Math.round(valorPorMes(x, Number(x.amount)) * 100) / 100 })))
       setMediaGerais(comDados.length ? comDados.reduce((s, v) => s + Number(v!.resultado.despesas_gerais), 0) / comDados.length : null)
       setLucroMedio(validas.length ? { valor: validas.reduce((s, f) => s + Number(f.lucro), 0) / validas.length, festas: validas.length, meses: comDados.length } : null)
       setRealizadas(Number(atual?.resultado.festas ?? 0))

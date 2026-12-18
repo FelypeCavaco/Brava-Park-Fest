@@ -355,6 +355,10 @@ export interface RecurringExpense {
   day_of_month: number // dia do mês em que a despesa vence, ex: 5
   active: boolean
   first_charge_month: string | null // primeiro mês (yyyy-MM-01) em que gera lançamento; nulo = já vale
+  // migração 125: período (toda semana, a cada 15 dias, todo mês...) e o primeiro vencimento
+  periodo?: string | null
+  start_date?: string | null
+  created_at?: string | null
 }
 
 export const INVENTORY_CATEGORIES = [

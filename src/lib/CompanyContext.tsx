@@ -12,7 +12,8 @@ export interface CompanyBrand {
   teamWhatsapp: string | null
   mascotEnabled: boolean
   portalTheme: 'padrao' | 'mario'
-  // Funções desligadas pelo administrador geral (ver src/lib/modules.ts).
+  // Funções desligadas pelo administrador geral (ver src/lib/modules.ts),
+  // junto com as peças que a casa não usa (Montar a casa, src/lib/pecas.ts).
   disabledModules: string[]
   // false = empresa suspensa: ninguém dela entra.
   active: boolean
@@ -62,6 +63,9 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   const reloadBrand = useCallback(async () => {
     const [{ data }, { data: sessao }] = await Promise.all([supabase.rpc('public_company_brand'), supabase.auth.getSession()])
     const row = Array.isArray(data) ? data[0] : data
+    // peças desligadas (migração 124); sem ela ou sem login, nada desligado
+    const pecas = sessao.session ? await supabase.rpc('company_pecas') : { data: null, error: null }
+    const pecasOff = !pecas.error && Array.isArray(pecas.data) ? (pecas.data as string[]) : []
     if (row) {
       setBrand({
         name: row.name,
@@ -70,7 +74,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
         teamWhatsapp: row.team_whatsapp,
         mascotEnabled: !!row.mascot_enabled,
         portalTheme: row.portal_theme === 'mario' ? 'mario' : 'padrao',
-        disabledModules: row.disabled_modules ?? [],
+        disabledModules: [...(row.disabled_modules ?? []), ...pecasOff],
         active: row.active !== false,
         companyId: row.company_id ?? null,
         platformManaged: !!row.platform_managed,

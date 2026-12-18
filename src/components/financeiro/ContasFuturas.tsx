@@ -5,6 +5,7 @@ import { Card } from '../ui/Card'
 import { supabase } from '../../lib/supabaseClient'
 import { UNITS } from '../../lib/UnitContext'
 import { daysInMonth } from '../../lib/monthUtils'
+import { datasNoMes } from '../../lib/repeticao'
 
 // Lançamentos › Contas futuras: tudo o que ainda vai sair nos próximos dias, num lugar só.
 //   • Contas já lançadas que ainda não venceram (inclui as despesas fixas deste mês);
@@ -103,7 +104,8 @@ export function ContasFuturas({ slugs, unitDbIds, recarga, onVerAPagar }: {
         .limit(1000),
       supabase
         .from('recurring_expenses')
-        .select('id, unit_id, category, description, amount, day_of_month, first_charge_month')
+        // '*' para pegar o período (migração 125) sem quebrar no banco que ainda não tem
+        .select('*')
         .in('unit_id', ids)
         .eq('active', true),
       supabase
@@ -144,17 +146,20 @@ export function ContasFuturas({ slugs, unitDbIds, recarga, onVerAPagar }: {
           const ym = `${m.getFullYear()}-${pad(m.getMonth() + 1)}`
           if (x.first_charge_month && ym < String(x.first_charge_month).slice(0, 7)) continue
           if (jaLancada.has(`${x.id}|${ym}`)) continue
-          const venc = `${ym}-${pad(Math.min(Number(x.day_of_month) || 1, daysInMonth(ym)))}`
-          if (venc > fim) break
-          lista.push({
-            id: `r-${x.id}-${ym}`,
-            tipo: 'prevista',
-            data: venc,
-            titulo: x.description,
-            detalhe: x.category,
-            unidade: nomeUnidade(x.unit_id),
-            valor: Number(x.amount),
-          })
+          if (`${ym}-01` > fim) break
+          // toda semana / a cada 15 dias: várias no mês; a cada 3 meses etc.: só nos meses dela
+          for (const venc of datasNoMes(x, ym)) {
+            if (venc > fim) continue
+            lista.push({
+              id: `r-${x.id}-${venc}`,
+              tipo: 'prevista',
+              data: venc,
+              titulo: x.description,
+              detalhe: x.category,
+              unidade: nomeUnidade(x.unit_id),
+              valor: Number(x.amount),
+            })
+          }
         }
       }
       // custos de cada festa que ainda vai acontecer

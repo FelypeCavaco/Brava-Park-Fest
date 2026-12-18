@@ -120,6 +120,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Configurações da empresa e das unidades: no banco dos clientes, só o
     // administrador geral.
     if (key === 'setup:empresa') return !brand.platformManaged || isPlatformAdmin
+    // Peça da casa (Plataforma → Montar a casa): can('peca:cardapio') etc.
+    if (key.startsWith('peca:')) return !brand.disabledModules.includes(key.slice(5))
     // Função desligada para a empresa (painel da plataforma): ninguém dela vê.
     if (chaveDesligada(key, brand.disabledModules)) return false
     if (perfilEfetivo?.role?.isAdmin) return true

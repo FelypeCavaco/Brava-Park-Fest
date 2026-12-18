@@ -35,6 +35,8 @@ import {
   type PaymentMethod,
 } from '../types'
 import { currentMonthValue, monthBounds } from '../lib/monthUtils'
+import { rotuloRepeticao } from '../lib/repeticao'
+import { EditarRepeticao } from '../components/financeiro/EditarRepeticao'
 import { faixasDoPeriodo, descreverPeriodo, type Faixa } from '../lib/periodo'
 import { PeriodoGrafico, GraficoSerie, usePeriodo, FiltroCategorias, useFiltroCategorias } from '../components/PeriodoGrafico'
 import { loadMonthByUnit, loadExpectedRemainingByUnit, loadSerieByUnit, CAT_PAGAMENTOS_FESTAS, CAT_CUSTOS_FESTAS, categoriaDaEntrada, type SerieResult } from '../lib/financeAggregates'
@@ -254,6 +256,9 @@ export function Finance() {
         day_of_month: r.day_of_month,
         active: r.active,
         first_charge_month: r.first_charge_month,
+        periodo: r.periodo ?? 'mensal',
+        start_date: r.start_date ?? null,
+        created_at: r.created_at ?? null,
       })),
     )
 
@@ -565,7 +570,11 @@ export function Finance() {
     const mesAtual = currentMonthValue()
     const map: Record<string, Expense> = {}
     for (const e of expenses) {
-      if (e.recurring_expense_id && e.due_date.slice(0, 7) === mesAtual) map[e.recurring_expense_id] = e
+      if (!e.recurring_expense_id || e.due_date.slice(0, 7) !== mesAtual) continue
+      // mais de uma conta no mês (toda semana, a cada 15 dias): mostra a próxima em aberto
+      const atual = map[e.recurring_expense_id]
+      const aberta = (x: Expense) => x.status !== 'pago'
+      if (!atual || (aberta(e) && (!aberta(atual) || e.due_date < atual.due_date)) || (!aberta(e) && !aberta(atual) && e.due_date > atual.due_date)) map[e.recurring_expense_id] = e
     }
     return map
   }, [expenses])
@@ -856,6 +865,8 @@ export function Finance() {
     await loadAggregates()
   }
 
+  const [editandoFixa, setEditandoFixa] = useState<RecurringExpense | null>(null)
+
   async function toggleRecurring(id: string) {
     const current = recurring.find((r) => r.id === id)
     if (!current) return
@@ -875,7 +886,9 @@ export function Finance() {
         await loadAggregates()
       },
       undo: async () => {
-        await supabase.from('recurring_expenses').insert({ ...rec, unit_id: unitDbIds[rec.unit_id]?.unitId })
+        // sem a 125 o banco não tem período: só manda quando não é todo mês
+        const { periodo, start_date, ...resto } = rec
+        await supabase.from('recurring_expenses').insert({ ...resto, unit_id: unitDbIds[rec.unit_id]?.unitId, ...(periodo && periodo !== 'mensal' ? { periodo, start_date } : {}) })
         setRecurring((prev) => [...prev, rec])
         await loadAggregates()
       },
@@ -1109,7 +1122,7 @@ export function Finance() {
             <>
         <Card
           title="Despesas fixas (recorrentes)"
-          action={<span className="text-xs text-muted flex items-center gap-1"><Repeat className="w-3 h-3" /> viram pendente sozinhas todo dia 1º</span>}
+          action={<span className="text-xs text-muted flex items-center gap-1"><Repeat className="w-3 h-3" /> as contas de cada mês aparecem sozinhas no dia 1º</span>}
         >
           {loading ? (
             <p className="text-sm text-muted py-4 text-center">Carregando...</p>
@@ -1136,7 +1149,8 @@ export function Finance() {
                     <td className="py-2.5 font-medium">{r.description}</td>
                     <td className="py-2.5">{currency(r.amount)}</td>
                     <td className="py-2.5 text-muted">
-                      {instancia ? new Date(instancia.due_date + 'T00:00:00').toLocaleDateString('pt-BR') : `dia ${r.day_of_month}`}
+                      {instancia ? new Date(instancia.due_date + 'T00:00:00').toLocaleDateString('pt-BR') : rotuloRepeticao(r)}
+                      {instancia && <span className="block text-[11px]">{rotuloRepeticao(r)}</span>}
                     </td>
                     <td className="py-2.5">
                       {!r.active ? (
@@ -1157,6 +1171,9 @@ export function Finance() {
                               Marcar pago
                             </button>
                           )}
+                          <button onClick={() => setEditandoFixa(r)} className="text-muted hover:text-purple" aria-label="Editar período e valor" title="Editar período e valor">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
                           <button onClick={() => toggleRecurring(r.id)} className="text-muted hover:text-ink" aria-label={r.active ? 'Pausar' : 'Ativar'}>
                             {r.active ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                           </button>
@@ -1391,6 +1408,8 @@ export function Finance() {
           {sub === 'ano' && <ComparaAnos unitId={selectedUnit === 'todas' ? null : unitDbIds[selectedUnit]?.unitId ?? null} />}
         </>
       )}
+
+      {editandoFixa && <EditarRepeticao rec={editandoFixa} onClose={() => setEditandoFixa(null)} onSaved={loadAll} />}
 
       {purchaseDeletion && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

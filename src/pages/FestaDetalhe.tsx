@@ -45,6 +45,7 @@ import { useUnit } from '../lib/UnitContext'
 import { SendReviewModal } from '../components/SendReviewModal'
 import { VendasBar, type TotaisBar } from '../components/VendasBar'
 import { ConvidadosAMais } from '../components/ConvidadosAMais'
+import { Peca } from '../components/Peca'
 import { monthBounds } from '../lib/monthUtils'
 import { downloadPdf } from '../lib/pdfExport'
 import { escHtml } from '../lib/format'
@@ -1076,7 +1077,7 @@ export function FestaDetalhe() {
           </button>
         </div>
         {festa?.playlistHabilitada && (
-          <div className="flex items-center justify-between gap-2 mb-3 border border-line rounded-lg px-3 py-2 flex-wrap">
+          <Peca id="musica"><div className="flex items-center justify-between gap-2 mb-3 border border-line rounded-lg px-3 py-2 flex-wrap">
             <p className="text-xs flex items-center gap-1.5">
               <Music className="w-3.5 h-3.5 text-[#1DB954]" />
               {guestPlaylistUrl ? 'Playlist do Spotify enviada pelo contratante' : 'O contratante ainda não enviou playlist do Spotify'}
@@ -1091,7 +1092,7 @@ export function FestaDetalhe() {
                 Abrir no Spotify
               </a>
             )}
-          </div>
+          </div></Peca>
         )}
         {guestEntries.some((g) => g.flagged) && (
           <div className="flex items-center justify-between gap-2 mb-2 bg-amber-light rounded-lg px-3 py-2 flex-wrap">
@@ -1337,7 +1338,7 @@ export function FestaDetalhe() {
         acao: 'Abrir checklist',
       })
     }
-    if (sobraSemCobranca > 0) {
+    if (sobraSemCobranca > 0 && can('peca:convidados_a_mais')) {
       itens.unshift({
         key: 'convidados',
         titulo: `${sobraSemCobranca} ${sobraSemCobranca === 1 ? 'convidado' : 'convidados'} acima do plano sem cobrança`,
@@ -2866,8 +2867,8 @@ export function FestaDetalhe() {
           { id: 'geral', label: 'Visão geral' },
           { id: 'financeiro', label: 'Financeiro' },
           { id: 'checklist', label: `Checklist (${checklistConcluidos}/${checklist.length})` },
-          { id: 'equipe', label: 'Equipe' },
-          { id: 'estoque', label: 'Consumo pós-festa' },
+          ...(can('peca:equipe_festa') ? [{ id: 'equipe', label: 'Equipe' }] : []),
+          ...(can('peca:checklist') ? [{ id: 'estoque', label: 'Consumo pós-festa' }] : []),
         ].map((t) => (
           <button
             key={t.id}
@@ -3049,7 +3050,7 @@ export function FestaDetalhe() {
                 </div>
                 {linkCopied && <p className="text-xs text-teal -mt-2">Link copiado!</p>}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-                  <div className="bg-paper rounded-lg px-3 py-2">
+                  <Peca id="cardapio"><div className="bg-paper rounded-lg px-3 py-2">
                     <p className="text-xs text-muted">Cardápio</p>
                     {portalInfo?.menuConfirmedAt ? (
                       <>
@@ -3063,18 +3064,18 @@ export function FestaDetalhe() {
                     ) : (
                       <p className="text-amber text-xs mt-0.5">Ainda não confirmado</p>
                     )}
-                  </div>
-                  <div className="bg-paper rounded-lg px-3 py-2">
+                  </div></Peca>
+                  <Peca id="convidados"><div className="bg-paper rounded-lg px-3 py-2">
                     <p className="text-xs text-muted">Lista de convidados</p>
                     <p className="font-medium">{guestEntries.length} nome(s)</p>
-                  </div>
-                  <div className="bg-paper rounded-lg px-3 py-2">
+                  </div></Peca>
+                  <Peca id="musica"><div className="bg-paper rounded-lg px-3 py-2">
                     <p className="text-xs text-muted">Música</p>
                     <p className="font-medium">
                       {portalInfo?.musicChoice === 'equipe' ? 'Equipe escolhe' : portalInfo?.musicChoice === 'cliente' ? 'Playlist do cliente' : '—'}
                     </p>
                     {guestPlaylistUrl && <a href={guestPlaylistUrl} target="_blank" rel="noreferrer" className="text-xs text-purple">Abrir playlist</a>}
-                  </div>
+                  </div></Peca>
                 </div>
 
                 {portalMessages.length > 0 && (
@@ -3106,7 +3107,7 @@ export function FestaDetalhe() {
             )}
           </Card>
 
-          <Card title="Documentos da festa">
+          <Peca id="documentos"><Card title="Documentos da festa">
             <ul className="divide-y divide-line mb-3">
               {documents.map((d) => (
                 <li key={d.id} className="py-2 flex items-center justify-between text-sm gap-2">
@@ -3134,9 +3135,9 @@ export function FestaDetalhe() {
             <p className="text-xs text-muted mt-2">
               Os arquivos ficam guardados de forma privada — clique no nome pra abrir/baixar.
             </p>
-          </Card>
+          </Card></Peca>
 
-          <Card
+          <Peca id="convidados"><Card
             title="Lista de convidados"
             action={
               <div className="flex items-center gap-3">
@@ -3172,7 +3173,7 @@ export function FestaDetalhe() {
             ) : (
               renderGuestListBody(false)
             )}
-          </Card>
+          </Card></Peca>
 
           <Card id="contato-cliente" title="Contato com o cliente (WhatsApp)" className="md:col-span-2">
             <div className="flex flex-wrap gap-2 mb-4">
@@ -3196,7 +3197,7 @@ export function FestaDetalhe() {
             )}
           </Card>
 
-          <Card
+          <Peca id="confirmar_fornecedores"><Card
             title="Confirmar festa com os fornecedores"
             className="md:col-span-2"
             action={
@@ -3237,7 +3238,7 @@ export function FestaDetalhe() {
                 a configurar isso.
               </p>
             )}
-          </Card>
+          </Card></Peca>
         </div>
       )}
 
@@ -3297,10 +3298,10 @@ export function FestaDetalhe() {
               </ul>
             </Card>
           )}
-          <div id="convidados-a-mais">
+          <Peca id="convidados_a_mais"><div id="convidados-a-mais">
             <ConvidadosAMais reservationId={festa.id} packageId={festa.packageId} noPlano={noPlano} chegaram={chegaramCheckin}
               onMudou={() => { loadFestaExtras(); loadPayments(); loadFesta() }} />
-          </div>
+          </div></Peca>
           <InstallmentsCard
             reservationId={id!}
             cliente={festa.cliente}
@@ -3371,7 +3372,7 @@ export function FestaDetalhe() {
             </Can>
           </Card>
 
-          <Card title="Itens extras da festa">
+          <Peca id="itens_extras"><Card title="Itens extras da festa">
             <p className="text-xs text-muted mb-3">
               Itens do catálogo (fotógrafo, número em LED, etc.) cobrados nesta festa — o valor entra
               automaticamente no total.
@@ -3437,14 +3438,14 @@ export function FestaDetalhe() {
                 )}
               </Can>
             </Can>
-          </Card>
+          </Card></Peca>
 
           {festa && (
-            <VendasBar reservationId={festa.id} unitId={festa.unitId} onTotais={setBarTotais}
-              onMudou={() => { loadConsumption(); loadStockConsumption(); loadUnitInventory(festa.unitId) }} />
+            <Peca id="bar"><VendasBar reservationId={festa.id} unitId={festa.unitId} onTotais={setBarTotais}
+              onMudou={() => { loadConsumption(); loadStockConsumption(); loadUnitInventory(festa.unitId) }} /></Peca>
           )}
 
-          <Card title="Consumo do dia lançado à mão" action={<Beer className="w-4 h-4 text-amber" />}>
+          <Peca id="bar"><Card title="Consumo do dia lançado à mão" action={<Beer className="w-4 h-4 text-amber" />}>
             <p className="text-xs text-muted mb-3">
               Para cobrar do dono da festa algo que não está no estoque. O valor entra no total da festa e fecha junto com
               o pagamento final. Bebidas do estoque: use <b>Vendas no bar</b>, que já baixa o estoque.
@@ -3479,9 +3480,9 @@ export function FestaDetalhe() {
               <input type="number" value={consumoPreco} onChange={(e) => setConsumoPreco(e.target.value)} placeholder="Preço unit." className="w-28 border border-line rounded-lg px-3 py-1.5 text-sm" />
               <Button type="submit" className="text-xs px-3 py-1.5"><Plus className="w-3.5 h-3.5" /> Lançar</Button>
             </form>
-          </Card>
+          </Card></Peca>
 
-          <Card title="Custos da festa e lucro estimado">
+          <Peca id="custos_festa"><Card title="Custos da festa e lucro estimado">
             <p className="text-xs text-muted mb-3">
               Lance aqui só gastos específicos <strong>desta festa</strong> (extras, um fornecedor contratado só pra
               ela, etc). Compras gerais de estoque ou despesas do negócio já entram em "Registrar conta a pagar", no
@@ -3598,9 +3599,9 @@ export function FestaDetalhe() {
                 Lucro estimado: {currency(lucroEstimado)}
               </span>
             </div>
-          </Card>
+          </Card></Peca>
 
-          <Card title="Nota fiscal" action={<Receipt className="w-4 h-4 text-muted" />}>
+          <Peca id="nota_fiscal"><Card title="Nota fiscal" action={<Receipt className="w-4 h-4 text-muted" />}>
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="block text-xs text-muted mb-1">Status</label>
@@ -3631,7 +3632,7 @@ export function FestaDetalhe() {
                 />
               </div>
             </div>
-          </Card>
+          </Card></Peca>
         </div>
       )}
 
@@ -3681,7 +3682,7 @@ export function FestaDetalhe() {
       )}
 
       {tab === 'equipe' && (
-        <Card
+        <Peca id="equipe_festa"><Card
           title="Equipe escalada"
           action={
             <Button variant="secondary" className="text-xs px-3 py-1.5" onClick={handleExportEscala}>
@@ -3870,11 +3871,11 @@ export function FestaDetalhe() {
               </Button>
             </div>
           </Can>
-        </Card>
+        </Card></Peca>
       )}
 
       {tab === 'estoque' && (
-        <Card title="Checklist de consumo pós-festa">
+        <Peca id="checklist"><Card title="Checklist de consumo pós-festa">
           <p className="text-xs text-muted mb-4">
             Preencha o que foi consumido de verdade nesta festa — a quantidade lançada aqui já desconta
             automaticamente do estoque da unidade. A lista é a mesma cadastrada em "Estoque": qualquer item novo que
@@ -4084,7 +4085,7 @@ export function FestaDetalhe() {
             ))}
             {stockConsumption.length === 0 && <p className="text-sm text-muted py-2">Nada lançado ainda.</p>}
           </ul>
-        </Card>
+        </Card></Peca>
       )}
 
       {showCancelModal && (

@@ -66,6 +66,7 @@ export interface Empresa {
   active: boolean
   created_at: string
   disabled_modules: string[]
+  pecas_off?: string[]
   usuarios: number
   unidades: number
   festas: number

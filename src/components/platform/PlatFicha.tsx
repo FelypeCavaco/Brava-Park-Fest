@@ -14,12 +14,13 @@ import { CompanyContract } from './CompanyContract'
 import { dataBr, diasSemUso, progressoImplantacao, SEM_USO_ALERTA, type Empresa } from './platformTypes'
 import { Numero } from './PlatVisaoGeral'
 import { RecreacaoFuncoes } from './PlatRecreacao'
+import { MontarCasa } from './MontarCasa'
 
 // Ficha de uma casa: tudo sobre ela num lugar só, em abas.
 
-type Aba = 'resumo' | 'mensalidade' | 'plano' | 'implantacao' | 'contrato' | 'anotacoes' | 'zona'
+type Aba = 'resumo' | 'mensalidade' | 'plano' | 'montar' | 'implantacao' | 'contrato' | 'anotacoes' | 'zona'
 const ABAS: [Aba, string][] = [
-  ['resumo', 'Resumo'], ['mensalidade', 'Mensalidade'], ['plano', 'Plano e funções'], ['implantacao', 'Implantação'],
+  ['resumo', 'Resumo'], ['mensalidade', 'Mensalidade'], ['plano', 'Plano e funções'], ['montar', 'Montar a casa'], ['implantacao', 'Implantação'],
   ['contrato', 'Contrato e termos'], ['anotacoes', 'Anotações'], ['zona', 'Suspender ou excluir'],
 ]
 
@@ -83,6 +84,7 @@ export function PlatFicha({ d, empresaId }: { d: PainelDados; empresaId: string 
         </Card>
       )}
       {aba === 'plano' && <PlanoEFuncoes d={d} c={c} />}
+      {aba === 'montar' && <MontarCasa key={c.id} companyId={c.id} pecasOff={c.pecas_off ?? []} disabledModules={c.disabled_modules} modulosDoPlano={plano ? [...plano.modulos, ...(d.planosDaCasa[c.id]?.modulos_extras ?? [])] : null} onSalvo={d.recarregar} />}
       {aba === 'implantacao' && <Card><CompanySetup empresaId={c.id} itens={d.implantacao[c.id]} onChanged={d.recarregar} /></Card>}
       {aba === 'contrato' && <Card><CompanyContract empresaId={c.id} /></Card>}
       {aba === 'anotacoes' && <Anotacoes d={d} empresaId={c.id} />}

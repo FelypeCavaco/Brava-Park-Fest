@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabaseClient'
 import { useOpenOnQueryParam } from '../lib/useOpenOnQueryParam'
 import { useUndo } from '../lib/UndoContext'
 import { PortalMenuEditor } from '../components/PortalMenuEditor'
+import { Peca } from '../components/Peca'
 import { PACKAGE_COST_CATEGORIES, packageValidityLabel, comparePackageNames, type PackageCostCategory } from '../types'
 
 interface PackageRow {
@@ -432,7 +433,7 @@ export function Packages() {
         )}
       </Card>
 
-      <Card
+      <Peca id="itens_extras"><Card
         title="Itens extras"
         action={
           <Button variant="secondary" className="text-xs px-3 py-1.5" onClick={() => setShowExtraForm(true)}>
@@ -462,9 +463,9 @@ export function Packages() {
             )}
           </tbody>
         </table>
-      </Card>
+      </Card></Peca>
 
-      <PortalMenuEditor />
+      <Peca id="cardapio"><PortalMenuEditor /></Peca>
 
       {showPackageForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -568,11 +569,11 @@ export function Packages() {
                   />
                 </div>
               </div>
-              <div>
+              <Peca id="convidados_a_mais"><div>
                 <label className="block text-xs text-muted mb-1" htmlFor="pkg-por-pessoa">Valor por convidado a mais (R$)</label>
                 <input id="pkg-por-pessoa" inputMode="decimal" value={pkgPorPessoa} onChange={(e) => setPkgPorPessoa(e.target.value)} className="w-full border border-line rounded-lg px-3 py-2 text-sm" placeholder="Ex: 35,00" />
                 <p className="text-[11px] text-muted mt-1">Quando vierem mais pessoas que o limite, a festa já sugere esse valor por pessoa. Pode deixar em branco.</p>
-              </div>
+              </div></Peca>
               <div>
                 <label className="block text-xs text-muted mb-1">Itens inclusos (usado no contrato)</label>
                 <textarea

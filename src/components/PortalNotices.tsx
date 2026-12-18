@@ -223,7 +223,7 @@ export function PortalNotices({ mode = 'all' }: { mode?: 'all' | 'financeiro' | 
       const prazoCardapio = addDays(f.event_date, -diasCardapio)
       const prazoLista = addDays(f.event_date, -diasLista)
       const prazoSaldo = addDays(f.event_date, -diasSaldo)
-      if (temCardapio(f.unit_id) && !f.menu_confirmed_at && hoje >= prazoCardapio) {
+      if (can('peca:cardapio') && temCardapio(f.unit_id) && !f.menu_confirmed_at && hoje >= prazoCardapio) {
         out.push({
           key: `${f.id}-cardapio`, reservationId: f.id, cliente: nome, phone: f.client?.phone ?? null, festa: festaLabel, tipo: 'cardapio',
           venceHoje: hoje === prazoCardapio,
@@ -231,7 +231,7 @@ export function PortalNotices({ mode = 'all' }: { mode?: 'all' | 'financeiro' | 
           mensagem: `Olá, ${primeiroNome}! O prazo para escolher o cardápio da festa (pratos quentes e bolo) ${hoje === prazoCardapio ? 'termina hoje' : 'já terminou'}. ${link ? `É só escolher pelo portal: ${link}` : 'Me conta aqui as escolhas?'}`,
         })
       }
-      if (hoje >= prazoLista && (!token || (guestCount[token] ?? 0) === 0)) {
+      if (can('peca:convidados') && hoje >= prazoLista && (!token || (guestCount[token] ?? 0) === 0)) {
         out.push({
           key: `${f.id}-convidados`, reservationId: f.id, cliente: nome, phone: f.client?.phone ?? null, festa: festaLabel, tipo: 'convidados',
           venceHoje: hoje === prazoLista,

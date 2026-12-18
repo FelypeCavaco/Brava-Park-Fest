@@ -10,6 +10,7 @@ import { UNITS } from '../lib/UnitContext'
 import { EXPENSE_CATEGORIES, PAYMENT_METHODS, PAYMENT_METHOD_LABEL, type PaymentMethod } from '../types'
 import { parseDecimal, friendlyDbError, todayIso } from '../lib/format'
 import { addMonthsToValue, currentMonthValue, monthBounds } from '../lib/monthUtils'
+import { PERIODOS, contaPorDias, rotuloRepeticao, type Periodo } from '../lib/repeticao'
 
 // Novo lançamento do Financeiro: uma tela só para conta a pagar, conta já
 // paga e entrada de dinheiro (pagamento de festa ou outra entrada). Dá para
@@ -75,6 +76,9 @@ export function NovoLancamento({ unitDbIds, defaultUnit, categoriasUsadas, onSav
   const [repete, setRepete] = useState(false)
   const [dia, setDia] = useState('5')
   const [comecar, setComecar] = useState<'este_mes' | 'proximo_mes'>('este_mes')
+  // período da despesa fixa (migração 125) e o primeiro vencimento, quando não é todo mês
+  const [periodo, setPeriodo] = useState<Periodo>('mensal')
+  const [primeiro, setPrimeiro] = useState(todayIso())
   const [cobre, setCobre] = useState(false)
   const [origem, setOrigem] = useState<Origem>(podeFesta ? 'festa' : 'outra')
   const [festaId, setFestaId] = useState('')
@@ -161,10 +165,11 @@ export function NovoLancamento({ unitDbIds, defaultUnit, categoriasUsadas, onSav
     }
     const oque = `${descricao.trim() || 'conta'} — ${categoria}`
     const extra = cobre && !ehFixa ? ' Fica só para controle: não entra nos totais (o valor já está nos custos das festas).' : ''
+    if (ehFixa && periodo !== 'mensal') return `Conta fixa de ${v}, ${rotuloRepeticao({ periodo, day_of_month: Number(primeiro.slice(8, 10)), start_date: primeiro }).toLowerCase()}, primeira em ${dataBr(primeiro)}: ${oque}${u}.`
     if (ehFixa) return `Conta fixa de ${v} todo dia ${Math.min(28, Math.max(1, Number(dia) || 5))}, a partir de ${nomeMes(mesInicioFixa).toLowerCase()}: ${oque}${u}.`
     if (tipo === 'paga') return `Conta de ${v} já paga em ${dataBr(pagoEm)} por ${PAYMENT_METHOD_LABEL[forma]}: ${oque}${u}.${extra}`
     return `Conta de ${v} a pagar, vence em ${dataBr(vencimento)}: ${oque}${u}.${extra}`
-  }, [valorNum, tipo, origem, festaSel, pagoEm, forma, tipoEntrada, descricao, categoria, cobre, ehFixa, dia, mesInicioFixa, vencimento, unidadeNome])
+  }, [valorNum, tipo, origem, festaSel, pagoEm, forma, tipoEntrada, descricao, categoria, cobre, ehFixa, dia, mesInicioFixa, vencimento, unidadeNome, periodo, primeiro])
 
   async function criarCategoria() {
     const nome = (novaCat ?? '').trim().replace(/\s+/g, ' ')
@@ -319,6 +324,8 @@ export function NovoLancamento({ unitDbIds, defaultUnit, categoriasUsadas, onSav
       setPagoEm(todayIso())
       setForma('pix')
       setDia('5')
+      setPeriodo('mensal')
+      setPrimeiro(todayIso())
       setComecar('este_mes')
       setOk(null)
       setErro(null)
@@ -361,12 +368,20 @@ export function NovoLancamento({ unitDbIds, defaultUnit, categoriasUsadas, onSav
         if (!descricao.trim()) return setErro('Escreva uma descrição (ex: Conta de luz).')
         if (ehFixa) {
           const d = Math.min(28, Math.max(1, Number(dia) || 5))
-          const { error } = await supabase.from('recurring_expenses').insert({
-            unit_id: unitId, category: categoria, description: descricao.trim(), amount: valorNum, day_of_month: d, active: true,
-            first_charge_month: comecar === 'proximo_mes' ? `${mesInicioFixa}-01` : null,
-          })
-          if (error) return setErro('Não foi possível salvar a conta fixa. ' + friendlyDbError(error.message))
-          if (comecar === 'este_mes') await supabase.rpc('ensure_recurring_expenses_current_month')
+          if (periodo !== 'mensal' && !/^\d{4}-\d{2}-\d{2}$/.test(primeiro)) return setErro('Escolha a data do primeiro vencimento.')
+          const { error } = await supabase.from('recurring_expenses').insert(periodo === 'mensal'
+            ? {
+                unit_id: unitId, category: categoria, description: descricao.trim(), amount: valorNum, day_of_month: d, active: true,
+                first_charge_month: comecar === 'proximo_mes' ? `${mesInicioFixa}-01` : null,
+              }
+            : {
+                unit_id: unitId, category: categoria, description: descricao.trim(), amount: valorNum, active: true, periodo, start_date: primeiro,
+                day_of_month: Number(primeiro.slice(8, 10)),
+                // os períodos de meses começam no mês do primeiro vencimento
+                first_charge_month: contaPorDias(periodo) || primeiro.slice(0, 7) <= currentMonthValue() ? null : `${primeiro.slice(0, 7)}-01`,
+              })
+          if (error) return setErro(/periodo|start_date/.test(error.message) ? 'Para repetir em outro período, falta rodar a migração 125 no banco.' : 'Não foi possível salvar a conta fixa. ' + friendlyDbError(error.message))
+          await supabase.rpc('ensure_recurring_expenses_current_month')
         } else {
           if (!cobreFinal && !opts.pularAviso) {
             const achados = await contaParecida(unitId)
@@ -477,7 +492,7 @@ export function NovoLancamento({ unitDbIds, defaultUnit, categoriasUsadas, onSav
           </select>
         </div>
         <div>
-          <label className={rotulo}>{ehFixa ? 'Valor por mês' : 'Valor'}</label>
+          <label className={rotulo}>{ehFixa ? (periodo === 'mensal' ? 'Valor por mês' : 'Valor de cada conta') : 'Valor'}</label>
           <input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" className={campo} />
         </div>
 
@@ -561,12 +576,25 @@ export function NovoLancamento({ unitDbIds, defaultUnit, categoriasUsadas, onSav
             <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input type="checkbox" checked={repete} onChange={(e) => setRepete(e.target.checked)} className="mt-0.5" />
               <span>
-                Repete todo mês
-                <span className="block text-xs text-muted">Vira uma despesa fixa: o sistema lança a conta sozinho todo mês (ex: aluguel, internet).</span>
+                Repete (despesa fixa)
+                <span className="block text-xs text-muted">O sistema lança a conta sozinho no período que você escolher (ex: aluguel todo mês, faxina toda semana).</span>
               </span>
             </label>
             {repete && (
               <div className="grid grid-cols-2 gap-3 mt-3">
+                <div className="col-span-2">
+                  <label className={rotulo} htmlFor="fixa-periodo">Repete</label>
+                  <select id="fixa-periodo" value={periodo} onChange={(e) => setPeriodo(e.target.value as Periodo)} className={campo}>
+                    {PERIODOS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  </select>
+                </div>
+                {periodo !== 'mensal' ? (
+                  <div className="col-span-2">
+                    <label className={rotulo} htmlFor="fixa-primeiro">Primeiro vencimento</label>
+                    <input id="fixa-primeiro" type="date" value={primeiro} onChange={(e) => setPrimeiro(e.target.value)} className={campo} />
+                    <p className="text-[11px] text-muted mt-1">{rotuloRepeticao({ periodo, day_of_month: Number(primeiro.slice(8, 10)) || 1, start_date: primeiro || null })}. As contas aparecem no começo de cada mês.</p>
+                  </div>
+                ) : (<>
                 <div>
                   <label className={rotulo}>Vence todo dia</label>
                   <input type="number" min={1} max={28} value={dia} onChange={(e) => setDia(e.target.value)} className={campo} />
@@ -578,6 +606,7 @@ export function NovoLancamento({ unitDbIds, defaultUnit, categoriasUsadas, onSav
                     <option value="proximo_mes">Só no mês que vem</option>
                   </select>
                 </div>
+                </>)}
               </div>
             )}
           </div>

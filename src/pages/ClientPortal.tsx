@@ -118,6 +118,8 @@ interface PortalData {
   unidade: string
   vila: boolean
   playlist_habilitada?: boolean
+  // peças que a casa não usa (Plataforma → Montar a casa)
+  pecas_off?: string[]
   idade_minima?: number
   roteiro?: { parabens: number; pratos: number; bolo: number }
   regras?: { titulo: string; texto: string }[]
@@ -300,11 +302,13 @@ export function ClientPortal() {
 
   async function load(first = false) {
     if (first) setLoading(true)
-    const [{ data: d, error }, { data: gs }, pend] = await Promise.all([
+    const [{ data: d, error }, { data: gs }, pend, pecas] = await Promise.all([
       supabase.rpc('portal_get', { p_token: token }),
       supabase.rpc('portal_list_guests', { p_token: token }),
       // se o banco ainda não tem essa função, o portal segue normal, sem o aviso
       supabase.rpc('portal_pending_pix', { p_token: token }),
+      // peças que a casa não usa (migração 124); sem ela, tudo aparece
+      supabase.rpc('portal_pecas', { p_token: token }),
     ])
     setPixPendentes(pend.error ? [] : ((pend.data ?? []) as { id: string; amount: number | string; created_at: string }[]).map((x) => ({ id: x.id, amount: Number(x.amount), created_at: x.created_at })))
     if (error || !d) {
@@ -313,6 +317,7 @@ export function ClientPortal() {
       return
     }
     const p = d as PortalData
+    p.pecas_off = !pecas.error && Array.isArray(pecas.data) ? (pecas.data as string[]) : []
     let lista = (gs ?? []) as { id: string; name: string; arrived: boolean }[]
     // Só no computador de desenvolvimento (nunca no site publicado): prévia
     // com nomes fictícios e tema escolhido, para mostrar o portal sem expor
@@ -392,7 +397,7 @@ export function ClientPortal() {
     return {
       dias,
       secoes,
-      temCardapio: secoes.length > 0,
+      temCardapio: secoes.length > 0 && !(data.pecas_off ?? []).includes('cardapio'),
       cardapioAposPrazo: hoje > data.prazo_cardapio,
       cardapioFechado: hoje > data.data,
       convidadosFechado: hoje > data.prazo_convidados,
@@ -422,7 +427,10 @@ export function ClientPortal() {
 
   const d = data
   const x = derived
-  const temPlaylist = d.playlist_habilitada ?? d.vila
+  const liga = (id: string) => !(d.pecas_off ?? []).includes(id)
+  const temPlaylist = (d.playlist_habilitada ?? d.vila) && liga('musica')
+  const temConvidados = liga('convidados')
+  const temPix = liga('pagamento_portal')
   const parcelas = d.cobranca?.modo === 'parcelas' ? d.cobranca.cronograma?.parcelas ?? [] : []
   const proxParcela = parcelas.find((p) => Number(p.aberto) > 0)
   const idadeMinima = d.idade_minima ?? 5
@@ -436,11 +444,11 @@ export function ClientPortal() {
         : x.cardapioAposPrazo ? `Prazo encerrado em ${diaMes(d.prazo_cardapio)} — ainda dá para enviar` : `Escolher até ${diaMes(d.prazo_cardapio)}`,
       atrasado: !d.cardapio_confirmado_em && x.cardapioAposPrazo,
     }] : []),
-    {
+    ...(temConvidados ? [{
       titulo: 'Lista de convidados', tab: 'convidados' as Tab, done: guests.length > 0,
       detalhe: `${guests.length} ${guests.length === 1 ? 'nome' : 'nomes'} · enviar até ${diaMes(d.prazo_convidados)}`,
       atrasado: guests.length === 0 && x.convidadosFechado,
-    },
+    }] : []),
     ...(temPlaylist
       ? [{ titulo: 'Música da festa', tab: 'musica' as Tab, done: !!d.musica, detalhe: d.musica === 'equipe' ? 'Músicas sugeridas pela equipe' : d.musica === 'cliente' ? 'Playlist enviada' : 'Opcional', atrasado: false }]
       : []),
@@ -459,22 +467,22 @@ export function ClientPortal() {
             atrasado: d.saldo > 0.005 && x.pagamentoVencido,
           }),
     },
-    { titulo: 'Contrato', tab: 'contrato' as Tab, done: !!d.contrato, detalhe: d.contrato ? `Gerado em ${dataBr(d.contrato.gerado_em)}` : 'A equipe vai disponibilizar', atrasado: false },
+    ...(liga('contrato') ? [{ titulo: 'Contrato', tab: 'contrato' as Tab, done: !!d.contrato, detalhe: d.contrato ? `Gerado em ${dataBr(d.contrato.gerado_em)}` : 'A equipe vai disponibilizar', atrasado: false }] : []),
   ]
   const feitas = tarefas.filter((t) => t.done).length
   const progresso = Math.round((feitas / tarefas.length) * 100)
 
   const maisItens: { titulo: string; detalhe: string; tab: Tab }[] = [
     ...(temPlaylist ? [{ titulo: 'Música da festa', detalhe: 'Equipe escolhe ou você envia sua playlist', tab: 'musica' as Tab }] : []),
-    { titulo: 'Histórico de alterações', detalhe: 'Tudo o que foi feito neste portal', tab: 'historico' },
-    { titulo: 'Contrato', detalhe: 'Ver resumo e baixar em PDF', tab: 'contrato' },
-    ...(d.roteiro_ligado && (d.roteiro_itens ?? []).length > 0
+    ...(liga('historico_portal') ? [{ titulo: 'Histórico de alterações', detalhe: 'Tudo o que foi feito neste portal', tab: 'historico' as Tab }] : []),
+    ...(liga('contrato') ? [{ titulo: 'Contrato', detalhe: 'Ver resumo e baixar em PDF', tab: 'contrato' as Tab }] : []),
+    ...(liga('programacao') && d.roteiro_ligado && (d.roteiro_itens ?? []).length > 0
       ? [{ titulo: 'Programação sugerida', detalhe: (d.roteiro_itens ?? []).slice(0, 3).map((it) => it.titulo).join(', '), tab: 'programacao' as Tab }]
       : []),
-    { titulo: 'Regras da casa', detalhe: 'Conforme o contrato', tab: 'regras' },
-    { titulo: 'Como chegar', detalhe: 'Endereço e rota', tab: 'chegar' },
-    { titulo: 'Falar com a equipe', detalhe: 'Conversar pelo WhatsApp', tab: 'equipe' },
-    { titulo: 'Avaliar a festa', detalhe: d.avaliou ? 'Avaliação enviada' : d.festa_terminou ? 'Disponível agora' : 'Libera ao fim da festa', tab: 'avaliacao' },
+    ...(liga('regras') ? [{ titulo: 'Regras da casa', detalhe: 'Conforme o contrato', tab: 'regras' as Tab }] : []),
+    ...(liga('chegar') ? [{ titulo: 'Como chegar', detalhe: 'Endereço e rota', tab: 'chegar' as Tab }] : []),
+    ...(liga('falar_equipe') ? [{ titulo: 'Falar com a equipe', detalhe: 'Conversar pelo WhatsApp', tab: 'equipe' as Tab }] : []),
+    ...(liga('avaliacao') ? [{ titulo: 'Avaliar a festa', detalhe: d.avaliou ? 'Avaliação enviada' : d.festa_terminou ? 'Disponível agora' : 'Libera ao fim da festa', tab: 'avaliacao' as Tab }] : []),
     { titulo: 'Seus dados e privacidade', detalhe: 'Como usamos as suas informações', tab: 'privacidade' },
   ]
 
@@ -626,7 +634,7 @@ export function ClientPortal() {
   const navPrincipal: { tab: Tab; label: string; icon: typeof Home }[] = [
     { tab: 'inicio', label: 'Início', icon: Home },
     ...(x.temCardapio ? [{ tab: 'cardapio' as Tab, label: 'Cardápio', icon: UtensilsCrossed }] : []),
-    { tab: 'convidados', label: 'Convidados', icon: Users },
+    ...(temConvidados ? [{ tab: 'convidados' as Tab, label: 'Convidados', icon: Users }] : []),
     { tab: 'pagamento', label: 'Pagamento', icon: CreditCard },
   ]
 
@@ -653,7 +661,7 @@ export function ClientPortal() {
     })),
     { hora: hora(d.fim), titulo: 'Encerramento', detalhe: `Hora extra pode ser contratada com a equipe${d.hora_extra ? ` (${brl(d.hora_extra)} por hora)` : ''}.`, cor: C.azul },
   ]
-  const temRoteiro = !!d.roteiro_ligado && itensRoteiro.length > 0
+  const temRoteiro = liga('programacao') && !!d.roteiro_ligado && itensRoteiro.length > 0
 
   // Regras da casa (Configurações → Unidades). {{convidados}} e {{idade}}
   // viram o limite da festa e a idade que conta como convidado.
@@ -748,7 +756,7 @@ export function ClientPortal() {
                   {[
                     { v: x.dias < 0 ? '✓' : String(x.dias), l: x.dias < 0 ? 'festa realizada' : x.dias === 1 ? 'dia para a festa' : 'dias para a festa' },
                     { v: `${progresso}%`, l: 'preparativos' },
-                    { v: String(guests.length), l: 'convidados' },
+                    temConvidados ? { v: String(guests.length), l: 'convidados' } : { v: String(d.convidados_limite), l: 'convidados no pacote' },
                   ].map((s, i) => (
                     <div key={i} className="px-3 py-2.5" style={{ borderRight: i < 2 ? `1px solid ${C.heroDivisor}` : undefined }}>
                       <p className="font-display font-semibold text-xl" style={{ color: d.empresa?.tema === 'mario' ? C.amarelo : '#FFFFFF' }}>{s.v}</p>
@@ -865,7 +873,7 @@ export function ClientPortal() {
           )}
 
           {/* ===== CONVIDADOS ===== */}
-          {tab === 'convidados' && (
+          {tab === 'convidados' && temConvidados && (
             <>
               <section className={`${card} px-4 py-3 space-y-2`} style={{ borderColor: C.borda }}>
                 <div className="flex justify-between items-baseline">
@@ -974,7 +982,7 @@ export function ClientPortal() {
                       {Number(proxParcela.multa) + Number(proxParcela.juros) > 0
                         ? <>Valor para pagamento hoje: <b>{brl(Number(proxParcela.total_hoje))}</b> (parcela {brl(Number(proxParcela.aberto))} + multa {brl(Number(proxParcela.multa))} + juros {brl(Number(proxParcela.juros))}, conforme o contrato).</>
                         : <>Valor: <b>{brl(Number(proxParcela.aberto))}</b>.</>}
-                      {' '}Se já pagou, toque em "Já paguei" e envie o comprovante.
+                      {temPix ? ' Se já pagou, toque em "Já paguei" e envie o comprovante.' : ''}
                     </div>
                   )}
                   <section className={`${card} p-4`} style={{ borderColor: C.borda }}>
@@ -1007,7 +1015,13 @@ export function ClientPortal() {
                 </>
               )}
 
-              {d.saldo > 0.005 && (
+              {d.saldo > 0.005 && !temPix && (
+                <section className={`${card} p-4`} style={{ borderColor: C.borda }}>
+                  <p className="text-sm" style={{ color: C.texto2 }}>Para pagar o saldo de <b>{brl(d.saldo)}</b>, combine com a equipe.</p>
+                  {liga('falar_equipe') && <button onClick={() => chamarNoWhatsApp('Quero pagar o saldo da festa.')} className="mt-2 text-sm font-semibold underline" style={{ color: C.azul }}>Falar com a equipe no WhatsApp</button>}
+                </section>
+              )}
+              {d.saldo > 0.005 && temPix && (
                 <section className={`${card} p-4 space-y-3`} style={{ borderColor: C.borda }}>
                   <p className="font-semibold">Pagar com Pix</p>
                   {pixPendentes.length > 0 && !jaPaguei && !geradoAgora && (
@@ -1114,7 +1128,7 @@ export function ClientPortal() {
           )}
 
           {/* ===== HISTÓRICO ===== */}
-          {tab === 'historico' && (
+          {tab === 'historico' && liga('historico_portal') && (
             <>
               <p className="text-sm" style={{ color: C.muted }}>Tudo o que foi feito neste portal fica registrado aqui e também chega para a equipe.</p>
               <div className={`${card} px-4`} style={{ borderColor: C.borda }}>
@@ -1130,7 +1144,7 @@ export function ClientPortal() {
           )}
 
           {/* ===== CONTRATO ===== */}
-          {tab === 'contrato' && (
+          {tab === 'contrato' && liga('contrato') && (
             <>
               {d.contrato ? (
                 <p className="text-sm font-medium flex items-center gap-2" style={{ color: '#1F7A5C' }}><Check className="w-4 h-4" /> Contrato gerado em {dataBr(d.contrato.gerado_em)}</p>
@@ -1179,7 +1193,7 @@ export function ClientPortal() {
           )}
 
           {/* ===== REGRAS ===== */}
-          {tab === 'regras' && (
+          {tab === 'regras' && liga('regras') && (
             <>
               <p className="text-sm" style={{ color: C.muted }}>As mesmas regras do seu contrato, em resumo.</p>
               <div className={`${card} px-4`} style={{ borderColor: C.borda }}>
@@ -1194,7 +1208,7 @@ export function ClientPortal() {
           )}
 
           {/* ===== COMO CHEGAR ===== */}
-          {tab === 'chegar' && (
+          {tab === 'chegar' && liga('chegar') && (
             <>
               <section className={`${card} p-4 space-y-1`} style={{ borderColor: C.borda }}>
                 <p className="font-semibold flex items-center gap-2"><MapPin className="w-4 h-4" style={{ color: C.vermelho }} /> {d.empresa?.nome ? `${d.empresa.nome} · ` : ''}{d.unidade}</p>
@@ -1235,7 +1249,7 @@ export function ClientPortal() {
           )}
 
           {/* ===== FALAR COM A EQUIPE (só WhatsApp) ===== */}
-          {tab === 'equipe' && (
+          {tab === 'equipe' && liga('falar_equipe') && (
             <section className={`${card} p-5 text-center space-y-3`} style={{ borderColor: C.borda }}>
               <p className="font-display font-semibold text-lg">Fale com a equipe pelo WhatsApp</p>
               <p className="text-sm" style={{ color: C.muted }}>Dúvidas, pedidos ou ajustes da festa: é só chamar. A conversa já abre com os dados da sua festa.</p>
@@ -1247,7 +1261,7 @@ export function ClientPortal() {
           )}
 
           {/* ===== AVALIAÇÃO ===== */}
-          {tab === 'avaliacao' && (
+          {tab === 'avaliacao' && liga('avaliacao') && (
             <>
               {!d.festa_terminou ? (
                 <section className={`${card} p-6 text-center space-y-1.5`} style={{ borderColor: C.borda }}>
